@@ -143,7 +143,7 @@ class ReleaseWorkflow(unittest.TestCase):
             '          test "${source_sum%% *}" = "${brew_sum%% *}"',
             '          echo "$direct_sum" >> SHA256SUMS',
             '          echo "$brew_sum" >> SHA256SUMS',
-            "      - name: Create draft for JB",
+            "      - name: Create draft release",
             "        working-directory: dist",
             "        env:",
             "          GH_TOKEN: ${{ github.token }}",

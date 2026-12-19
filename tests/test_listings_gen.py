@@ -75,12 +75,12 @@ class Listings(unittest.TestCase):
         fixture = tomllib.loads(self.release.read_text(encoding="utf-8"))
         for field in ("version", "status", "sdist_url", "sdist_sha256"):
             del live[field], fixture[field]
-        self.assertEqual(live, fixture)
+        self.assertEqual(live, fixture, "if this change is intended, update tests/fixtures/listings/")
 
         live = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
         fixture = tomllib.loads(self.project.read_text(encoding="utf-8"))
         del live["project"]["version"], fixture["project"]["version"]
-        self.assertEqual(live, fixture)
+        self.assertEqual(live, fixture, "if this change is intended, update tests/fixtures/listings/")
 
     def test_golden(self):
         self.invoke(0)

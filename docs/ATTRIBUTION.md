@@ -53,12 +53,12 @@ before preparing either file for the immutable GitHub release.
    provenance separately.
 3. Compare both printed digests with the attested digest. Stop on any
    discrepancy. The offline tool performs no upload.
-4. With JB's approval, the maintainer must create a draft GitHub release
+4. With approval for the release, the maintainer must create a draft GitHub release
    for `v{version}` targeting the approved commit and attach all five files
    listed in [step 7 of the release guide](RELEASING.md#each-release).
    Attach the wheel, the original PyPI sdist, the direct and Homebrew copies
    under their printed names, and `SHA256SUMS` covering those four files.
-   Follow steps 7 and 8 to verify the draft before JB publishes it.
+   Follow steps 7 and 8 to verify the draft before the maintainer publishes it.
 
 ## Save the public responses by hand
 

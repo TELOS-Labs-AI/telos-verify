@@ -316,7 +316,7 @@ class BundleAttackB(unittest.TestCase):
         self.exercise_attack(bad, expected_rcs=(1,), expected_checks=("TV-BUNDLE-007",))
 
     def test_b19b_one_impossible_part_at_a_time(self) -> None:
-        # Added by ALPHA 12-19: each part of the RFC 3339 check is broken alone, beside valid parts.
+        # Each part of the RFC 3339 check is broken alone, beside valid parts.
         for value in ("2026-02-30T12:00:00Z", "2026-12-18T24:00:00Z", "2026-12-18T12:60:00Z",
                       "2026-12-18T12:00:61Z", "2026-12-18T12:00:00+24:00", "2026-12-18T12:00:00-05:60"):
             with self.subTest(event_time=value):

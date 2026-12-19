@@ -365,7 +365,7 @@ class BundleReadsOnce(BundleCase):
 
 
 
-# ------------------------------------------------- round 2 (Codex REVISE at 3dd95db)
+# ------------------------------------------------- round 2
 class EmptyOptionValues(BundleCase):
     """An option given with an empty value is refused, never read as absent."""
 

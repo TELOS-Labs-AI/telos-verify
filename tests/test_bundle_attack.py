@@ -340,7 +340,7 @@ class BundleAttackSuiteA(unittest.TestCase):
     # unbound to any hash/receipt, yet CLI prints "Not altered since it was signed".
     def test_a16_tools_version_tampered_post_signing(self) -> None:
         bad = copy.deepcopy(self.good)
-        # Restated by ALPHA 12-19: per contract C3 `tools` is plain, unsigned version text.
+        # Per contract C3, `tools` is plain, unsigned version text.
         # A changed version is not a forged record, so the bundle still verifies; the
         # verifier must say the versions are unsigned and show them as written.
         bad["tools"]["telos-mcp"] = "9.9.9-tampered"
