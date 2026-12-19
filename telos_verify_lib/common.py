@@ -148,6 +148,9 @@ def rfc3339_ok(value) -> bool:
             and (off == "Z" or (int(off[1:3]) <= 23 and int(off[4:6]) <= 59)))
 PUBKEY_RE = re.compile(r"[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=")
 MAX_INT = 2 ** 53 - 1
+# No document a verifier reads needs more nesting than this. Deeper input is
+# refused before any recursive check sees it, on every supported Python.
+MAX_JSON_DEPTH = 100
 
 # ---------------------------------------------------------------- anchored mode
 #

@@ -6,7 +6,7 @@ import io
 import json
 import pathlib
 
-from .common import AG_CHAIN
+from .common import AG_CHAIN, MAX_JSON_DEPTH
 from .keys import refused_certificate
 from .result import Result
 
@@ -41,10 +41,40 @@ def no_duplicate_keys(pairs):
     return dict(pairs)
 
 
+def json_depth(obj) -> int:
+    """Nesting depth of a parsed JSON value: a scalar is 0, each container adds 1.
+
+    Iterative, so it cannot itself run out of stack however deep the value is.
+    """
+    deepest = 0
+    stack = [(obj, 0)]
+    while stack:
+        node, depth = stack.pop()
+        if isinstance(node, dict):
+            children = node.values()
+        elif isinstance(node, list):
+            children = node
+        else:
+            continue
+        depth += 1
+        if depth > deepest:
+            deepest = depth
+        stack.extend((child, depth) for child in children)
+    return deepest
+
+
 def parse_json_text(text: str, where: str, r: Result):
     """Parse one JSON document; return _UNUSABLE with a diagnostic on failure."""
     try:
-        return json.loads(text, object_pairs_hook=no_duplicate_keys)
+        obj = json.loads(text, object_pairs_hook=no_duplicate_keys)
+        if json_depth(obj) > MAX_JSON_DEPTH:
+            r.incomplete(
+                "TV-LOAD-001",
+                f"{where}: refused, nested too deeply to read "
+                f"(more than {MAX_JSON_DEPTH} levels)"
+            )
+            return _UNUSABLE
+        return obj
     except DuplicateKey as e:
         r.incomplete(
             "TV-PARSE-001",

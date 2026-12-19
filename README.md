@@ -808,6 +808,10 @@ $ echo $?
 The verifier also catches duplicate names nested anywhere inside the payload.
 A file that says two things cannot be checked reliably, so the tool refuses it.
 
+JSON nested more than 100 levels deep is refused the same way (`INCOMPLETE`,
+`[TV-LOAD-001]`, exit 2) before any check reads it. No receipt or bundle needs
+that depth, and the refusal is the same on every supported Python version.
+
 ## What the verdict sentence is allowed to claim
 
 The verdict reports linkage checked only when at least one neighbouring edge was
@@ -994,7 +998,7 @@ python3 -m pip install cryptography
 python3 -m unittest discover -s tests -v
 ```
 
-465 tests. Most drive the command-line tool in a subprocess and assert on exit
+472 tests. Most drive the command-line tool in a subprocess and assert on exit
 codes, because the exit code is what you would wire into CI; some call library
 functions directly. They include
 the signature negative controls above, the duplicate-key refusal on both the signed
@@ -1011,8 +1015,9 @@ path degrades to INCOMPLETE rather than to a pass.
 The suite needs `cryptography` for temporary test keys and Python 3.11 or
 later for the listing generator's `tomllib` tests.
 
-For release 0.1.0, the full suite passed on Python 3.11.14 with
-`cryptography` 48.0.1 (`Ran 465 tests`, `OK`).
+For release 0.1.0, the full suite passed (`Ran 472 tests`, `OK`) on Python
+3.11.14 with `cryptography` 48.0.1, Python 3.12.13 with `cryptography` 46.0.5,
+and Python 3.14.5 with `cryptography` 49.0.0.
 `tests/test_readme_claims.py` fails if the total test count above is wrong.
 
 The earlier receipt-only suite passed all 284 tests on these interpreters:
