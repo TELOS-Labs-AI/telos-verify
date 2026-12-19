@@ -1,0 +1,35 @@
+- entry: |
+    bash -c '
+      keys=()
+      while (( $# )); do
+        case "$1" in
+          --key) shift; key=$1 ;;
+          --key=*) key=${1#--key=} ;;
+          *) break ;;
+        esac
+        [[ -n "$key" ]] || { echo "Expected a public key path after --key" >&2; exit 2; }
+        keys+=(--key="$key")
+        shift
+      done
+      (( $# )) || exit 2
+      if (( ${#keys[@]} )); then keys+=(--require-signature); fi
+      rc=0
+      for path do
+        if [[ $path =~ (^|/)bundle-[0-9a-f]{8}\.telos\.json$ ]]; then
+          input=(--bundle="$path")
+        else
+          input=(-- "$path")
+        fi
+        telos-verify "${keys[@]}" "${input[@]}" || {
+          status=$?
+          echo "Verification exited $status for $path" >&2
+          if (( rc != 1 )); then rc=$status; fi
+        }
+      done
+      exit "$rc"
+    ' --
+  files: '(^|/)bundle-[0-9a-f]{8}\.telos\.json$|(^|[./_-])receipt([._-][^/]*)?\.json$'
+  additional_dependencies: ["cryptography"]
+  id: telos-verify
+  language: python
+  name: "telos-verify 0.1.0"

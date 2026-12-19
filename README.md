@@ -181,6 +181,54 @@ INCOMPLETE (`TV-SIG-010`) with an instruction to install it. It is never treated
 a pass. Two tests run the tool with `import cryptography` made to fail and check both
 behaviours.
 
+### GitHub Actions and pre-commit
+
+The draft action installs the pinned `telos-verify[signed]` package with
+`python3 -m pip`. It needs that release and its dependencies on the runner's
+package index or in its wheel cache. On a PEP 668 externally managed Python,
+use `actions/setup-python` first or put a virtual environment's bin directory
+on the runner's PATH for both steps. Verification itself is offline.
+
+Set `path` to the file and `key` to one independently trusted public key file.
+Set `bundle: "true"` for a `telos.bundle.v1` proof with any filename. The
+default `auto` recognizes `bundle-<8 lowercase hex digits>.telos.json`.
+Use `bundle: "false"` to force receipt mode and `json: "true"` for JSON.
+The action returns the verifier's status and exposes it as `exit-code`
+(0 verified, 1 failed, 2 incomplete). Read that output from a step with
+`if: always()` so it can run after a failed verification.
+
+The pre-commit hook uses Bash and a Python environment with `cryptography`.
+Under the repository's `hooks` list in `.pre-commit-config.yaml`, configure
+the trusted public key with `args`. The hook accepts both `--key FILE` and
+`--key=FILE`. Repeat either form to trust additional keys.
+
+```yaml
+- id: telos-verify
+  args: ["--key", "trusted.pub"]
+```
+
+When you supply a key, both the action and the hook pass `--require-signature`.
+A valid receipt signed by a trusted key returns 0. An otherwise valid unsigned
+receipt returns 2 (`INCOMPLETE`, `TV-SIG-008`). Without a key, an unsigned
+receipt can still return 0 for integrity alone.
+
+The hook checks receipt JSON files and the automatic bundle names above.
+It reports each failure. A failed check takes precedence over an incomplete
+one. A sound proof bundle without an independent key returns 2.
+
+### Regenerating the listings
+
+Use Python 3.11 or later to run `python3 tools/listings/gen.py` after updating
+`release/release.toml` and matching project metadata. Run it with `--check`
+to detect drift without rewriting files. The action, hook and citation live
+at the repository root for discovery. The generator replaces all of
+`release/listings/` with the Homebrew formula and Wikidata fields for separate
+distribution. Keep hand-written files outside that directory.
+
+For `status = "release"`, the decoded archive filename must match
+`telos_verify-<version>.tar.gz`. For example, version `0.2.0-rc.1` uses
+`telos_verify-0.2.0rc1.tar.gz`. Only the `-rc.N` prerelease form is normalized.
+
 ## Usage
 
 For a TES download, use Python 3.11 or later, the telos-receipt SDK with
@@ -909,7 +957,7 @@ python3 -m pip install cryptography
 python3 -m unittest discover -s tests -v
 ```
 
-401 tests. Most drive the command-line tool in a subprocess and assert on exit
+428 tests. Most drive the command-line tool in a subprocess and assert on exit
 codes, because the exit code is what you would wire into CI; some call library
 functions directly. They include
 the signature negative controls above, the duplicate-key refusal on both the signed
@@ -923,8 +971,8 @@ still tell good from bad, and two tests that run with `import cryptography` made
 to fail, to show that the unsigned path needs no dependency and that the signed
 path degrades to INCOMPLETE rather than to a pass.
 
-The suite itself needs `cryptography`: most test modules import it to generate
-keys.
+The suite needs `cryptography` for temporary test keys and Python 3.11 or
+later for the listing generator's `tomllib` tests.
 
 The preceding receipt-only suite passed all 284 tests on these interpreters:
 

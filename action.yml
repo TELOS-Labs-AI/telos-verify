@@ -1,0 +1,55 @@
+description: "Offline checker for TELOS receipts and TES session downloads"
+inputs:
+  bundle:
+    default: "auto"
+    description: "Use true for a telos.bundle.v1 file of any name, false for a receipt, auto for bundle-<head8>.telos.json"
+    required: false
+  json:
+    default: "false"
+    description: "Emit a telos.verify.result.v1 JSON object"
+    required: false
+  key:
+    description: "Path to an independently trusted public key. Requires signed receipts when set."
+    required: false
+  path:
+    description: "Path to verify"
+    required: true
+name: "telos-verify"
+outputs:
+  exit-code:
+    description: "Verifier exit code (0 verified, 1 failed, 2 incomplete)"
+    value: ${{ steps.verify.outputs.exit-code }}
+runs:
+  steps:
+    - run: python3 -m pip install "telos-verify[signed]==0.1.0"
+      shell: bash
+    - env:
+        AS_BUNDLE: ${{ inputs.bundle }}
+        AS_JSON: ${{ inputs.json }}
+        VERIFY_KEY: ${{ inputs.key }}
+        VERIFY_PATH: ${{ inputs.path }}
+      id: verify
+      run: |
+        trap 'echo "exit-code=$?" >> "$GITHUB_OUTPUT"' EXIT
+        [[ -n "$VERIFY_PATH" ]] || exit 2
+        set --
+        case "$AS_JSON" in
+          true) set -- --json ;;
+          false) ;;
+          *) exit 2 ;;
+        esac
+        if [[ -n "$VERIFY_KEY" ]]; then
+          set -- "$@" --key="$VERIFY_KEY" --require-signature
+        fi
+        case "$AS_BUNDLE" in
+          auto) if [[ $VERIFY_PATH =~ (^|/)bundle-[0-9a-f]{8}\.telos\.json$ ]]; then AS_BUNDLE=true; else AS_BUNDLE=false; fi ;;
+          true|false) ;;
+          *) exit 2 ;;
+        esac
+        if [[ $AS_BUNDLE == true ]]; then
+          telos-verify "$@" --bundle="$VERIFY_PATH"
+        else
+          telos-verify "$@" -- "$VERIFY_PATH"
+        fi
+      shell: bash
+  using: composite

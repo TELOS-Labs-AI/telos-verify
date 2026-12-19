@@ -1,0 +1,12 @@
+name = "telos-verify"
+version = "0.1.0"
+description = "Offline checker for TELOS receipts and TES session downloads"
+license = "Apache-2.0"
+homepage = "https://telos-labs.ai"
+repository = "https://github.com/TELOS-Labs-AI/telos-verify"
+pypi = "telos-verify"
+sdist_url = ""
+sdist_sha256 = ""
+authors = ["TELOS AI Labs Inc."]
+keywords = ["receipts", "verification"]
+status = "draft"

@@ -1,0 +1,11 @@
+abstract: "Offline checker for TELOS receipts and TES session downloads"
+authors: [{"name": "TELOS AI Labs Inc."}]
+cff-version: "1.2.0"
+keywords: ["receipts", "verification"]
+license: "Apache-2.0"
+message: "If you use this software, please cite it using this metadata."
+repository-code: "https://github.com/TELOS-Labs-AI/telos-verify"
+title: "telos-verify"
+type: "software"
+url: "https://telos-labs.ai"
+version: "0.1.0"
