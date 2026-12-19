@@ -19,7 +19,15 @@ ROOT = Path(__file__).resolve().parents[2]
 OWNED = Path("release/listings")
 ROOT_FILES = (".pre-commit-hooks.yaml", "CITATION.cff", "action.yml")
 FIELDS = set("name version description license homepage repository pypi sdist_url "
-             "sdist_sha256 authors keywords status".split())
+             "sdist_sha256 authors keywords status channels".split())
+CHANNEL_FIELDS = {"artifact", "counted_at", "count_source", "notes"}
+SOURCES = {
+    "pip": "pypistats",
+    "brew": "github-release-download-count",
+    "docker": "docker-hub-pull-count",
+    "github-release": "github-release-download-count",
+    "mcp-registry": "none",
+}
 NUMBER = r"(?:0|[1-9][0-9]*)"
 PRE = rf"(?:{NUMBER}|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"
 SEMVER = re.compile(rf"{NUMBER}\.{NUMBER}\.{NUMBER}(?:-{PRE}(?:\.{PRE})*)?"
@@ -31,11 +39,44 @@ def read_toml(path):
         return tomllib.load(source)
 
 
+def validate_channels(data):
+    channels = data["channels"]
+    if not isinstance(channels, dict) or channels.keys() != SOURCES.keys():
+        raise ValueError("missing or unknown channel")
+    artifacts = set()
+    for name, channel in channels.items():
+        fields = CHANNEL_FIELDS | {"tap_formula"} if name == "brew" else CHANNEL_FIELDS
+        if not isinstance(channel, dict) or channel.keys() != fields:
+            raise ValueError(f"missing or unknown fields in channels.{name}")
+        for field, value in channel.items():
+            if not isinstance(value, str) or not value or not value.isprintable() or value != value.strip():
+                raise ValueError(f"invalid channels.{name}.{field}")
+        if channel["count_source"] != SOURCES[name]:
+            raise ValueError(f"invalid count_source for {name}")
+        asset = channel["artifact"].replace("{version}", data["version"])
+        if asset in artifacts:
+            raise ValueError(f"shared channel artifact: {asset}")
+        artifacts.add(asset)
+        if name in ("brew", "github-release"):
+            if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+-]*", asset):
+                raise ValueError(f"expected a release asset name for {name}")
+            if data["status"] == "release" and "{version}" not in channel["artifact"]:
+                raise ValueError(f"{name} release asset must contain {{version}}")
+        channel["artifact"] = asset
+    if channels["pip"]["artifact"] != data["pypi"]:
+        raise ValueError("pip artifact differs from pypi")
+    sdist = unquote(urlsplit(data["sdist_url"]).path).split("/")[-1]
+    if channels["brew"]["artifact"] == sdist:
+        raise ValueError("brew needs a distinct asset from the PyPI sdist")
+
+
 def load():
     data = read_toml("release/release.toml")
     if data.keys() != FIELDS:
         raise ValueError(f"missing or unknown fields: {sorted(FIELDS ^ data.keys())}")
     for field, value in data.items():
+        if field == "channels":
+            continue
         if field in ("authors", "keywords"):
             if not isinstance(value, list) or not value:
                 raise ValueError(f"expected a nonempty list for {field}")
@@ -80,6 +121,7 @@ def load():
     if (data["name"] != "telos-verify" or data["pypi"] != data["name"]
             or not isinstance(scripts, dict) or not scripts.get(data["name"])):
         raise ValueError("expected telos-verify package and console script")
+    validate_channels(data)
     return data
 
 
@@ -88,6 +130,9 @@ def quote(value):
 
 
 def formula(d):
+    if d["status"] == "release":
+        asset = d["channels"]["brew"]["artifact"]
+        d = dict(d, sdist_url=f"{d['repository']}/releases/download/v{d['version']}/{asset}")
     # Ruby double-quoted strings also interpret interpolation markers.
     fields = {k: quote(d[k]).replace("#", r"\#")
               for k in ("description", "homepage", "sdist_url", "version", "sdist_sha256", "license")}
@@ -266,6 +311,7 @@ def render(d):
         "CITATION.cff": "".join(f"{k}: {quote(v)}\n" for k, v in sorted(citation.items())),
         "release/listings/Formula/telos-verify.rb": formula(d),
         "action.yml": action(d),
+        "release/listings/channels.json": json.dumps(d["channels"], indent=2, sort_keys=True) + "\n",
         "release/listings/wikidata-fields.json": json.dumps(wikidata, indent=2, sort_keys=True) + "\n",
     }
 

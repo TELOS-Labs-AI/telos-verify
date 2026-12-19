@@ -1,0 +1,33 @@
+{
+  "brew": {
+    "artifact": "telos-verify-brew-0.1.0.tar.gz",
+    "count_source": "github-release-download-count",
+    "counted_at": "GitHub Releases",
+    "notes": "Dedicated copy of the sdist for Homebrew. Count this asset only.",
+    "tap_formula": "telos-labs-ai/tap/telos-verify"
+  },
+  "docker": {
+    "artifact": "teloslabsai/telos-verify",
+    "count_source": "docker-hub-pull-count",
+    "counted_at": "Docker Hub",
+    "notes": "Repository pulls across all tags."
+  },
+  "github-release": {
+    "artifact": "telos-verify-0.1.0.tar.gz",
+    "count_source": "github-release-download-count",
+    "counted_at": "GitHub Releases",
+    "notes": "Direct downloads of this asset only. Excludes the brew asset."
+  },
+  "mcp-registry": {
+    "artifact": "io.github.TELOS-Labs-AI/telos-verify",
+    "count_source": "none",
+    "counted_at": "none",
+    "notes": "MCP registries expose no install counts. Package downloads accrue to the underlying registry."
+  },
+  "pip": {
+    "artifact": "telos-verify",
+    "count_source": "pypistats",
+    "counted_at": "PyPI",
+    "notes": "Package downloads last month, including uv and uvx."
+  }
+}

@@ -222,8 +222,8 @@ Use Python 3.11 or later to run `python3 tools/listings/gen.py` after updating
 `release/release.toml` and matching project metadata. Run it with `--check`
 to detect drift without rewriting files. The action, hook and citation live
 at the repository root for discovery. The generator replaces all of
-`release/listings/` with the Homebrew formula and Wikidata fields for separate
-distribution. Keep hand-written files outside that directory.
+`release/listings/` with the Homebrew formula, Wikidata fields and
+[install channel map](docs/ATTRIBUTION.md). Keep hand-written files outside that directory.
 
 For `status = "release"`, the decoded archive filename must match
 `telos_verify-<version>.tar.gz`. For example, version `0.2.0-rc.1` uses
@@ -957,7 +957,7 @@ python3 -m pip install cryptography
 python3 -m unittest discover -s tests -v
 ```
 
-428 tests. Most drive the command-line tool in a subprocess and assert on exit
+444 tests. Most drive the command-line tool in a subprocess and assert on exit
 codes, because the exit code is what you would wire into CI; some call library
 functions directly. They include
 the signature negative controls above, the duplicate-key refusal on both the signed

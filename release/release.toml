@@ -10,3 +10,34 @@ sdist_sha256 = ""
 authors = ["TELOS AI Labs Inc."]
 keywords = ["receipts", "verification"]
 status = "draft"
+
+[channels.pip]
+artifact = "telos-verify"
+counted_at = "PyPI"
+count_source = "pypistats"
+notes = "Package downloads last month, including uv and uvx."
+
+[channels.brew]
+artifact = "telos-verify-brew-{version}.tar.gz"
+tap_formula = "telos-labs-ai/tap/telos-verify"
+counted_at = "GitHub Releases"
+count_source = "github-release-download-count"
+notes = "Dedicated copy of the sdist for Homebrew. Count this asset only."
+
+[channels.docker]
+artifact = "teloslabsai/telos-verify"
+counted_at = "Docker Hub"
+count_source = "docker-hub-pull-count"
+notes = "Repository pulls across all tags."
+
+[channels.github-release]
+artifact = "telos-verify-{version}.tar.gz"
+counted_at = "GitHub Releases"
+count_source = "github-release-download-count"
+notes = "Direct downloads of this asset only. Excludes the brew asset."
+
+[channels.mcp-registry]
+artifact = "io.github.TELOS-Labs-AI/telos-verify"
+counted_at = "none"
+count_source = "none"
+notes = "MCP registries expose no install counts. Package downloads accrue to the underlying registry."
