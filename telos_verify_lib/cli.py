@@ -23,6 +23,7 @@ from .receipt import verify_one
 from .jsonout import describe_input, print_json
 from .report import print_report
 from .result import Result
+from .textout import emit
 from .schema import valid_sha256
 
 
@@ -120,7 +121,7 @@ def main(argv: list[str] | None = None) -> int:
                  "not both")
     if args.list_checks:
         for cid, (state, what) in CHECKS.items():
-            print(f"CHECK {cid}  {state}  {what}")
+            emit(f"CHECK {cid}  {state}  {what}")
         return VERIFIED
     if args.bundle is not None:
         if args.path is not None:
@@ -143,13 +144,14 @@ def run_bundle(args) -> int:
         return r.state
     for line in r.lines:
         if not args.quiet or line.startswith(("FAIL [", "INCOMPLETE [")):
-            print(line)
+            emit(line)
     verdict = {VERIFIED: "VERIFIED", FAILED: "FAILED", INCOMPLETE: "INCOMPLETE"}[r.state]
-    print(f"\nVERDICT: {verdict}")
+    emit()
+    emit(f"VERDICT: {verdict}")
     if only_origin_unknown(r):
-        print(INCOMPLETE_LINE)
+        emit(INCOMPLETE_LINE)
     elif r.state == VERIFIED:
-        print("Not altered since it was signed, and signed by a key you supplied.")
+        emit("Not altered since it was signed, and signed by a key you supplied.")
     return r.state
 
 

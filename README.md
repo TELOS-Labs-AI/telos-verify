@@ -998,7 +998,7 @@ python3 -m pip install cryptography
 python3 -m unittest discover -s tests -v
 ```
 
-472 tests. Most drive the command-line tool in a subprocess and assert on exit
+482 tests. Most drive the command-line tool in a subprocess and assert on exit
 codes, because the exit code is what you would wire into CI; some call library
 functions directly. They include
 the signature negative controls above, the duplicate-key refusal on both the signed
@@ -1015,7 +1015,7 @@ path degrades to INCOMPLETE rather than to a pass.
 The suite needs `cryptography` for temporary test keys and Python 3.11 or
 later for the listing generator's `tomllib` tests.
 
-For release 0.1.0, the full suite passed (`Ran 472 tests`, `OK`) on Python
+For release 0.1.0, the full suite passed (`Ran 482 tests`, `OK`) on Python
 3.11.14 with `cryptography` 48.0.1, Python 3.12.13 with `cryptography` 46.0.5,
 and Python 3.14.5 with `cryptography` 49.0.0.
 `tests/test_readme_claims.py` fails if the total test count above is wrong.

@@ -6,6 +6,8 @@ import stat
 import sys
 from pathlib import Path
 
+from .textout import emit
+
 PUBLIC_FILES = ("ROOT-KEY.md", "entries/commissioning/15.json",
                 "entries/commissioning/18.json", "entries/commissioning/19.json",
                 "trust/slh-dsa/witness-enrollment.json")
@@ -29,17 +31,20 @@ def read_file(path, limit):
 
 def session(args):
     if len(args) != 2 or sys.version_info < (3, 11):
-        print("UNAVAILABLE: USAGE OR PYTHON VERSION", LIMITS, sep="\n")
+        emit("UNAVAILABLE: USAGE OR PYTHON VERSION")
+        emit(LIMITS)
         return 2
     try:
         from telos_receipt import verify_session
     except ImportError:
-        print("UNAVAILABLE: DEPENDENCY", LIMITS, sep="\n")
+        emit("UNAVAILABLE: DEPENDENCY")
+        emit(LIMITS)
         return 2
     try:
         wire = read_file(args[0], 4_000_000)
     except OSError:
-        print("UNAVAILABLE: IO", LIMITS, sep="\n")
+        emit("UNAVAILABLE: IO")
+        emit(LIMITS)
         return 2
     public = {}
     if wire.startswith(b"TES-SESSION-BUNDLE/2\n"):
@@ -50,5 +55,6 @@ def session(args):
                 # The SDK reports missing material at the check that needs it.
                 continue
     result = verify_session(wire, public)
-    sys.stdout.buffer.write(("\n".join(result["lines"]) + "\n").encode("utf-8"))
+    for line in result["lines"]:
+        emit(line)
     return result["exit_code"]
