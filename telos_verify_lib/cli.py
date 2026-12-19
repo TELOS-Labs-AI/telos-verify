@@ -2,42 +2,56 @@
 from __future__ import annotations
 
 import argparse
+import json
 import pathlib
+import sys
 
 from .anchored import verify_anchored, verify_projection
 from .chain import check_expected_head, verify_chain
-from .common import BUNDLE_VERSION, CHECKS, VERIFIED
+from .common import BUNDLE_VERSION, CHECKS, FAILED, INCOMPLETE, TOOL_VERSION, VERIFIED
 from .inputs import as_receipt, load, load_chain_file, load_trust_dir
 from .keys import (
     HAVE_CRYPTO,
     KeyRefused,
+    key_id,
     load_public_key,
     raw_bytes,
     raw_public_key,
     refused_certificate,
 )
 from .receipt import verify_one
+from .jsonout import describe_input, print_json
 from .report import print_report
 from .result import Result
 from .schema import valid_sha256
+
+
+def nonempty(value: str) -> str:
+    """Every occurrence of an option is checked as parsed: an empty value is a caller
+    mistake, never "not given" (an empty --trust-dir would name the current directory),
+    and a later occurrence of the same option must not hide it."""
+    if value == "":
+        raise argparse.ArgumentTypeError("is empty")
+    return value
 
 
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(
         prog="telos-verify",
         description="Verify TELOS integrity-hash receipts offline. Makes no network calls.",
+        epilog="For a TES download use: telos-verify --session FILE RECORD_DIRECTORY",
     )
-    ap.add_argument("path", nargs="?",
+    ap.add_argument("path", nargs="?", type=nonempty,
                     help="a receipt .json file, a directory of them, a .jsonl chain file, "
                          "or a trs-test-bundle/0.1 .json file")
     ap.add_argument("--list-checks", action="store_true",
                     help="print every check id this tool implements, one `CHECK <id>` line "
                          "each, and exit 0")
-    ap.add_argument("--root-key", metavar="FILE",
+    ap.add_argument("--root-key", metavar="FILE", type=nonempty,
                     help="anchored mode: the root public key you already trust (PEM, or 32 "
                          "raw bytes as base64/hex). Requires --trust-dir, unless the input is "
                          "a test bundle, whose own root is then ignored.")
-    ap.add_argument("--trust-dir", metavar="DIR",
+    ap.add_argument("--trust-dir", metavar="DIR", type=nonempty,
                     help="anchored mode (S3 3.2): a directory holding one trs-cert/0.1 "
                          "certificate per *.cert.json file, and projection.jsonl (the Lineage "
                          "Chain public projection, one trs-lineage-projection/0.1 entry per "
@@ -48,7 +62,7 @@ def build_parser() -> argparse.ArgumentParser:
              "nonzero result, re-run without --quiet for diagnostic reasons.",
     )
     ap.add_argument(
-        "--key", action="append", default=[], metavar="FILE",
+        "--key", action="append", default=[], metavar="FILE", type=nonempty,
         help="a public key you already trust (PEM, or 32 raw bytes as base64/hex). "
              "Repeatable. Outside anchored mode, signatures are checked ONLY against "
              "keys given here; the key printed on a receipt is not a trust anchor.",
@@ -61,29 +75,82 @@ def build_parser() -> argparse.ArgumentParser:
     )
     head = ap.add_mutually_exclusive_group()
     head.add_argument(
-        "--expected-head", metavar="SHA256",
+        "--expected-head", metavar="SHA256", type=nonempty,
         help="an independently obtained expected chain head in sha256:<64 lowercase "
              "hex> form. A linked chain that ends elsewhere is FAILED.",
     )
     head.add_argument(
-        "--expected-head-file", metavar="FILE",
+        "--expected-head-file", metavar="FILE", type=nonempty,
         help="read the independently obtained expected chain head from FILE. The file "
              "must contain only sha256:<64 lowercase hex> plus optional whitespace.",
+    )
+    ap.add_argument(
+        "--bundle", metavar="FILE", type=nonempty,
+        help="verify one telos.bundle.v1 proof bundle: its purpose hash, receipts, chain, head "
+             "and capture labels. Who made it is confirmed only by a key you supply with --key.",
+    )
+    ap.add_argument(
+        "--json", action="store_true",
+        help="print one telos.verify.result.v1 JSON object on stdout instead of the text "
+             "report. The exit code is unchanged.",
     )
     return ap
 
 
-def main(argv: list[str]) -> int:
+def main(argv: list[str] | None = None) -> int:
+    if argv is None:
+        argv = sys.argv
+    if argv[1:2] == ["--session"]:
+        if "--list-checks" in argv[2:]:
+            build_parser().error("give either --list-checks or an input to verify, not both")
+        from .session import session
+
+        return session(argv[2:])
     ap = build_parser()
     args = ap.parse_args(argv[1:])
 
+    if args.list_checks and (args.path is not None or args.bundle is not None):
+        # Listing is not verification; an exit-code-only caller must never read a
+        # listing's 0 as a verdict.
+        ap.error("give either --list-checks or an input to verify, not both")
+    if args.bundle is not None and (args.root_key or args.trust_dir):
+        # A bundle's origin is decided by --key alone (contract amendment 2); an
+        # anchored-mode option given here would otherwise be silently dropped.
+        ap.error("--bundle takes --key for origin; give either --bundle or --root-key/--trust-dir, "
+                 "not both")
     if args.list_checks:
         for cid, (state, what) in CHECKS.items():
             print(f"CHECK {cid}  {state}  {what}")
         return VERIFIED
+    if args.bundle is not None:
+        if args.path is not None:
+            ap.error("give either PATH or --bundle FILE, not both")
+        return run_bundle(args)
     if args.path is None:
         ap.error("the following arguments are required: path")
     return run(args)
+
+
+def run_bundle(args) -> int:
+    from .bundle import INCOMPLETE_LINE, bundle_dict, check_bundle, only_origin_unknown
+
+    r = Result()
+    path = pathlib.Path(args.bundle).expanduser()
+    expected_head = expected_head_arg(args, r)
+    b = check_bundle(path, caller_keys(args.key, r), r, expected_head)
+    if args.json:
+        print(json.dumps(bundle_dict(b, path, TOOL_VERSION), sort_keys=True))
+        return r.state
+    for line in r.lines:
+        if not args.quiet or line.startswith(("FAIL [", "INCOMPLETE [")):
+            print(line)
+    verdict = {VERIFIED: "VERIFIED", FAILED: "FAILED", INCOMPLETE: "INCOMPLETE"}[r.state]
+    print(f"\nVERDICT: {verdict}")
+    if only_origin_unknown(r):
+        print(INCOMPLETE_LINE)
+    elif r.state == VERIFIED:
+        print("Not altered since it was signed, and signed by a key you supplied.")
+    return r.state
 
 
 class Run:
@@ -104,6 +171,9 @@ class Run:
         self.loaded = []
         self.verified_inline = False
         self.anchored = False
+        # What the input was and which files were read, for the --json digest.
+        self.kind = "receipt"
+        self.inputs: list = []
 
 
 def run(args) -> int:
@@ -150,8 +220,29 @@ def run(args) -> int:
         r.lines.append("FAIL [TV-EXIT-001] this run has both FAILED and INCOMPLETE results; "
                        "FAILED outranks INCOMPLETE, so the exit code is 1")
 
-    print_report(r, args, s.loaded, files)
+    if args.json:
+        print_json(r, describe_input(s.kind, s.inputs, r), s.loaded, TOOL_VERSION, origin(s))
+    else:
+        print_report(r, args, s.loaded, files)
     return r.state
+
+
+def origin(s: Run) -> dict:
+    """Amendment 2 origin for a PATH run: was the signer's key or root supplied independently?
+
+    A self-rooted test bundle names its own root, so origin is not established.
+    A root from --root-key, or a --key under which a signature verified, is
+    independent; the fingerprint is given when exactly one such key was used.
+    """
+    r = s.r
+    root = key_id(s.root_raw) if s.root_raw is not None else None
+    if s.anchored:
+        ok = not r.self_rooted and r.anchored_ok > 0
+        return {"state": "established" if ok else "not_established", "key_fingerprint": root}
+    if r.sig_ok:
+        return {"state": "established",
+                "key_fingerprint": s.keys[0][0] if len(s.args.key) == len(s.keys) == 1 else None}
+    return {"state": "not_established", "key_fingerprint": None}
 
 
 def expected_head_arg(args, r: Result):
@@ -210,12 +301,15 @@ def gather(s: Run, target: pathlib.Path) -> None:
     """Load the input: a directory, a chain file, a receipt, or a test bundle."""
     r = s.r
     if target.is_dir():
+        s.kind = "directory"
         gather_dir(s, target)
     elif target.suffix == ".jsonl" and target.exists():
+        s.kind, s.inputs = "chain", [target]
         chain_items = load_chain_file(target, r)
         s.items = chain_items or []
         s.files_count = max(len(s.items), 1)
     elif target.exists():
+        s.inputs = [target]
         s.files_count = 1
         rec = load(target, r)
         if rec is not None and "bundle_version" in rec:
@@ -232,6 +326,7 @@ def gather_dir(s: Run, target: pathlib.Path) -> None:
     # bundle (a single file, handled in gather_bundle).
     cli_anchored = s.root_raw is not None or s.certs is not None or s.anchor_error
     files = sorted(p for p in target.glob("*.json"))
+    s.inputs = files
     if not files:
         r.incomplete("TV-LOAD-001", f"{target}: directory contains no .json receipts")
     s.files_count = len(files)
@@ -319,11 +414,15 @@ def decide_anchored(s: Run) -> None:
         s.anchor_error = True
     if anchored and not HAVE_CRYPTO:
         r.incomplete("TV-SIG-010", "anchored mode needs the `cryptography` package to check "
-                     "Ed25519; install it with `pip install cryptography`")
+                     "Ed25519; install it with `python3 -m pip install cryptography`")
         s.anchor_error = True
     s.anchored = anchored
     r.anchored = anchored
     r.self_rooted = anchored and r.test_bundle and not s.args.root_key
+    if r.self_rooted and s.args.key:
+        # The bundle's own root, not --key, would decide its signatures: never pass with --key unused.
+        r.incomplete("TV-LOAD-002", "--key was given, but this test bundle supplies its own root "
+                     "key, so --key cannot decide it; give --root-key to anchor the bundle")
 
 
 def anchor_loaded(s: Run) -> None:

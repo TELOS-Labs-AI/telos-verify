@@ -26,6 +26,7 @@ import sys
 import tempfile
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
+S0_ANCHOR = "def main(argv: list[str] | None = None) -> int:"
 
 SABOTAGES = {
     "S1_remove_minimum_link_participants_guard": {
@@ -445,6 +446,14 @@ def bytecode_isolation_control(candidate: pathlib.Path) -> str:
             f"({len(red)}/{len(second['tests'])} targeted controls red)")
 
 
+def catastrophic_source(original: str) -> str:
+    """Break the real CLI entrypoint: raise on the first line of main()."""
+    if original.count(S0_ANCHOR) != 1:
+        raise AssertionError("S0: catastrophic mutation anchor not found")
+    return original.replace(
+        S0_ANCHOR, S0_ANCHOR + '\n    raise RuntimeError("catastrophic harness validation")', 1)
+
+
 def apply_edits(source: str, edits, name: str) -> str:
     mutated = source
     for old, new in edits:
@@ -478,16 +487,7 @@ def main() -> int:
 
         # Catastrophic control: break the real CLI entrypoint and confirm the
         # aggregate suite goes red before trusting targeted classifications.
-        broken = original.replace(
-            '''def main(argv: list[str]) -> int:
-    ap = build_parser()''',
-            '''def main(argv: list[str]) -> int:
-    raise RuntimeError("catastrophic harness validation")
-    ap = build_parser()''',
-            1,
-        )
-        if broken == original:
-            raise AssertionError("S0: catastrophic mutation anchor not found")
+        broken = catastrophic_source(original)
         write_source(candidate, tool, broken)
         catastrophic = run_suite(candidate)
         results.append(f"S0_catastrophic_entrypoint: exit={catastrophic.returncode}")

@@ -50,6 +50,13 @@ class Result:
         # only that binding, so a chain is still evaluated when a signature
         # could not be checked; a broken link is a proven break either way.
         self.bound: set[int] = set()
+        # sha256 of exactly the bytes each input read consumed, keyed by path.
+        # --json names its input from these and never re-reads a file, so the
+        # digest it prints is the digest of what was verified.
+        self.digests: dict = {}
+        # Ed25519 signatures that verified under a caller-supplied key, counted
+        # where the check succeeds, whatever else the receipt fails.
+        self.sig_ok = 0
 
     def note(self, s): self.lines.append(s)
 

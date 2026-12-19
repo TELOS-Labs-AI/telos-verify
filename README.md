@@ -32,6 +32,15 @@ Public tools write the first two versions: `telos/0.1-unsigned` with the
 `telos/0.3-ed25519`. Terms such as "section 2", "S3" and
 "Lineage Chain" are defined under [Terms](#terms).
 
+## Choose a checker
+
+| File in hand | Checker | What the result covers |
+|---|---|---|
+| TES download beginning with `TES-SESSION-BUNDLE/1` or `TES-SESSION-BUNDLE/2` | Follow the [TES verification guide](https://telos-labs.ai/TES/verify-steps) for the pinned `verify_session_record.py`, its companion `verify_bundle.py`, and the separate public Record material. On signed downloads, the standalone checker requires exactly `cryptography==48.0.1`. With `cryptography>=50.0.2` it reports `UNAVAILABLE: DEPENDENCY` (exit 2). The SDK’s `native` extra used by `telos-verify --session` requires `cryptography>=50.0.2` and can check the signature there. | A verified Witness signature binds the payload digest to the enrolled key. Read the coverage line for gaps. `NOT ATTESTED` on a matching /1 file establishes internal consistency only. |
+| Action receipt JSON with `receipt_version`, `payload`, and `integrity_hash` | Run [telos_verify.py](telos_verify.py) on the file. | Checks structure and recomputes the payload hash. An unsigned match establishes integrity only. For a signed receipt, the verifier checks the signature against a key you supply or trust through anchored mode. |
+| Native-v2 JSON Lines with `schema_version` set to `telos.operational.tool_call.v2` | Use the SDK’s [verify_native_receipts](https://github.com/TELOS-Labs-AI/telos-receipt/blob/405e406fa2159d71aad9df55034ae1befb063e0d/README.md#native-receipt-byte-integrity) with the retained bytes, expected SHA-256, and starting predecessor. | Checks the byte pin, row hashes, and predecessor links for the supplied rows. A supplied proof remains unverified. |
+| Record of Trust bundle containing `record-of-trust-export.json` and `SHA256SUMS` | Follow the [public Record guide](https://telos-labs.ai/record/bundle/README.md) to run `check_public.py` on the bundle. | `PASS` identifies checks performed, including public links and specified row signatures. `DECLARED` identifies commitments and withheld bindings. `NOT VERIFIED` identifies legacy envelopes with no defined signed message. |
+
 ## Terms
 
 - **TELOS Receipt Standard v0.1 (TRS).** The specification these checks implement.
@@ -156,7 +165,7 @@ To check Ed25519 signatures, or to use anchored mode, you also need
 [`cryptography`](https://pypi.org/project/cryptography/):
 
 ```bash
-pip install cryptography
+python3 -m pip install cryptography
 ```
 
 ### Why a dependency, and why only this one
@@ -173,6 +182,25 @@ a pass. Two tests run the tool with `import cryptography` made to fail and check
 behaviours.
 
 ## Usage
+
+For a TES download, use Python 3.11 or later, the telos-receipt SDK with
+`verify_session`, and its Ed25519 dependency. The verifier wheel groups these
+dependencies under the `session` extra. Obtain the public Record directory
+separately as described in the [TES verification guide](https://telos-labs.ai/TES/verify-steps).
+Newer downloads carry two signatures, Ed25519 and the post-quantum SLH-DSA-SHA2-128s.
+Checking those needs `trust/slh-dsa/witness-enrollment.json` from the same directory.
+
+```bash
+telos-verify --session tes-session-bundle.txt record/bundle
+python3 telos_verify.py --session tes-session-bundle.txt record/bundle
+```
+
+Both commands print the session checker's lines. Exit 0 means the attested
+check passed, 1 means a check failed, and 2 means verification was unavailable.
+For exit 3, read the attestation and coverage lines together. The session can
+be unattested or carry a verified attestation with incomplete coverage.
+For receipt files, the installed `telos-verify` command accepts the same
+arguments as the script.
 
 ```bash
 python3 telos_verify.py <path-to-receipt.json>     # one receipt
@@ -194,6 +222,8 @@ python3 telos_verify.py --list-checks              # print every check id
 | `--require-signature` | Report INCOMPLETE rather than VERIFIED (UNSIGNED INTEGRITY ONLY) when a receipt carries no signature this tool could check. Off by default because the integrity-only profile is supported. |
 | `--expected-head SHA256` | Compare the linked chain's observed head with an independently obtained `sha256:<64 lowercase hex>` value. A mismatch is FAILED (exit 1). |
 | `--expected-head-file FILE` | Read that expected digest from a file. Mutually exclusive with `--expected-head`. |
+| `--bundle FILE` | Verify one `telos.bundle.v1` proof bundle from the open harness: the purpose hash, every receipt, the chain, the head and the capture labels. The key a bundle carries is not a trust anchor: without `--key` a sound bundle is INCOMPLETE ("Not altered since it was signed. Who made it: not yet confirmed.", exit 2), with the maker's key it is VERIFIED (exit 0), and with any other key it is FAILED (exit 1). With `--json` the object adds `origin` {state, key_fingerprint}. Library: `from telos_verify_lib import verify_bundle`. |
+| `--json` | Print one `telos.verify.result.v1` JSON object on stdout instead of the text report: verdict, exit code, input kind and sha256, every FAIL or INCOMPLETE check (as `FAIL` / `UNAVAILABLE`), chain length and head, signature state. The exit code is unchanged. An empty `checks` list means no check reported a problem; the `verdict` field carries the result. |
 | `--root-key FILE` | Anchored mode: the root public key you already trust. Needs `--trust-dir`, unless the input is a test bundle. See [Anchored mode](#anchored-mode). |
 | `--trust-dir DIR` | Anchored mode: a directory of `*.cert.json` certificates plus `projection.jsonl`. |
 | `--list-checks` | Print every check id, the state it produces, and a one-line description, then exit `0`. |
@@ -604,7 +634,7 @@ and signed heads you get will differ from the ones shown. The test suite builds
 its own signed receipts the same way:
 
 ```bash
-pip install cryptography
+python3 -m pip install cryptography
 python3 -m unittest discover -s tests -v
 ```
 
@@ -844,9 +874,10 @@ file for `telos/0.3-ed25519`. The verifier does not load either file; its own
 structure checks are described in
 [Structure and field checks](#structure-and-field-checks). If you want a JSON
 Schema validator's opinion as well, run a Draft 2020-12 validator against these
-files separately. If a copy is hosted elsewhere, compare it independently; the
-verifier does not fetch or establish the identity or currency of a remote copy.
-See `docs/SPEC_NOTE.md` for scope.
+files separately. The SDK publishes its [unsigned receipt format](https://telos-labs.ai/depth/docs/receipt-spec)
+and [unsigned JSON Schema](https://telos-labs.ai/depth/docs/receipt-spec.schema.json).
+The [spec note](docs/SPEC_NOTE.md) explains how the two unsigned schemas compare
+and which digests the SDK and verifier compute.
 
 ## Repository contents
 
@@ -874,11 +905,11 @@ generated in a temporary directory when the tests run, and deleted with it.
 ## Tests
 
 ```bash
-pip install cryptography
+python3 -m pip install cryptography
 python3 -m unittest discover -s tests -v
 ```
 
-284 tests. Most drive the command-line tool in a subprocess and assert on exit
+401 tests. Most drive the command-line tool in a subprocess and assert on exit
 codes, because the exit code is what you would wire into CI; some call library
 functions directly. They include
 the signature negative controls above, the duplicate-key refusal on both the signed
@@ -895,7 +926,7 @@ path degrades to INCOMPLETE rather than to a pass.
 The suite itself needs `cryptography`: most test modules import it to generate
 keys.
 
-Runs for this commit, each `Ran 284 tests` and `OK`:
+The preceding receipt-only suite passed all 284 tests on these interpreters:
 
 - Python 3.9.6 with cryptography 50.0.2
 - Python 3.11.14 with cryptography 50.0.2

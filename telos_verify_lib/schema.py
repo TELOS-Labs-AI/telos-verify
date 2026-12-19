@@ -12,7 +12,7 @@ from .common import (
     ENVELOPE,
     MAX_INT,
     PUBKEY_RE,
-    RFC3339,
+    rfc3339_ok,
     SHA256_RE,
     SIG_MEMBERS,
     SIGNED_VERSIONS,
@@ -39,8 +39,7 @@ def _envelope_problems(receipt: dict) -> list[str]:
     for m in ("kind", "agent_id", "engine"):
         if m in receipt and not isinstance(receipt[m], str):
             out.append(f"`{m}` is not a string")
-    if "issued_at" in receipt and not (isinstance(receipt["issued_at"], str)
-                                       and RFC3339.fullmatch(receipt["issued_at"])):
+    if "issued_at" in receipt and not rfc3339_ok(receipt["issued_at"]):
         out.append("`issued_at` is not an RFC 3339 date-time")
     if "payload" in receipt and not isinstance(receipt["payload"], dict):
         out.append("`payload` is not an object")

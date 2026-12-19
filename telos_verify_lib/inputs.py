@@ -1,6 +1,8 @@
 """Reading receipts, JSON Lines chain files and S3 trust directories."""
 from __future__ import annotations
 
+import hashlib
+import io
 import json
 import pathlib
 
@@ -8,9 +10,9 @@ from .common import AG_CHAIN
 from .keys import refused_certificate
 from .result import Result
 
-
 # JSON null is data, not a parse-failure sentinel.
 _UNUSABLE = object()
+_SESSION_HEADERS = (b"TES-SESSION-BUNDLE/1\n", b"TES-SESSION-BUNDLE/2\n")
 
 
 class DuplicateKey(ValueError):
@@ -52,6 +54,8 @@ def parse_json_text(text: str, where: str, r: Result):
         )
     except json.JSONDecodeError as e:
         r.incomplete("TV-LOAD-001", f"{where}: not valid JSON: {e}")
+    except RecursionError:
+        r.incomplete("TV-LOAD-001", f"{where}: refused, nested too deeply to read")
     except ValueError as e:
         # Belt and braces: any other parse-layer ValueError is an unknown, not a pass.
         r.incomplete("TV-LOAD-001", f"{where}: could not be parsed: {e}")
@@ -74,18 +78,58 @@ def as_receipt(obj, where: str, r: Result):
     return obj
 
 
-def read_text(path: pathlib.Path, r: Result):
+def read_text(path: pathlib.Path, r: Result, *, receipt=False, limit=None):
+    """The file's text from one open and read, or None after an INCOMPLETE line.
+
+    The sha256 of the bytes read is kept in r.digests, so nothing later needs
+    to open the file again. With `limit`, at most limit + 1 bytes are read and
+    a longer file is refused (TV-BUNDLE-001) and never hashed.
+    """
     try:
-        return path.read_text(encoding="utf-8")
+        if limit is not None:
+            data = _read_at_most(path, limit + 1)
+        else:
+            with path.open("rb", buffering=8192) as stream:
+                # A TES session download is recognised by its header alone; its body is never read.
+                if receipt and stream.peek(len(_SESSION_HEADERS[0])).startswith(_SESSION_HEADERS):
+                    r.incomplete("TV-LOAD-001", f"{path}: TES session download. Follow "
+                                 "https://telos-labs.ai/TES/verify-steps to check it.")
+                    return None
+                data = stream.read()
     except FileNotFoundError:
         r.incomplete("TV-LOAD-001", f"{path}: no such file")
-    except (OSError, UnicodeError) as e:
+        return None
+    except OSError as e:
         r.incomplete("TV-LOAD-001", f"{path}: unreadable: {e}")
-    return None
+        return None
+    if limit is not None and len(data) > limit:
+        r.incomplete("TV-BUNDLE-001", f"{path.name}: more than {limit} bytes; a telos.bundle.v1 "
+                     f"file is at most {limit} bytes, so it was not read")
+        return None
+    r.digests[path] = hashlib.sha256(data).hexdigest()
+    try:
+        # Same decoding as before (universal newlines), from the bytes already read.
+        return io.TextIOWrapper(io.BytesIO(data), encoding="utf-8").read()
+    except UnicodeError as e:
+        r.incomplete("TV-LOAD-001", f"{path}: unreadable: {e}")
+        return None
+
+
+def _read_at_most(path: pathlib.Path, n: int) -> bytes:
+    """At most n bytes from an unbuffered stream, so nothing past n is taken from the file."""
+    chunks = []
+    with path.open("rb", buffering=0) as raw:
+        while n > 0:
+            c = raw.read(n)
+            if not c:
+                break
+            chunks.append(c)
+            n -= len(c)
+    return b"".join(chunks)
 
 
 def load(path: pathlib.Path, r: Result):
-    text = read_text(path, r)
+    text = read_text(path, r, receipt=True)
     if text is None:
         return None
     return as_receipt(parse_json_text(text, str(path), r), str(path), r)
@@ -97,7 +141,7 @@ def load_chain_file(path: pathlib.Path, r: Result):
     Order is part of the format: lines must already be in ascending `sequence`
     order. The file is never sorted silently.
     """
-    text = read_text(path, r)
+    text = read_text(path, r, receipt=True)
     if text is None:
         return None
     if not text:
