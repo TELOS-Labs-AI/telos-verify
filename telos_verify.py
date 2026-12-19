@@ -59,7 +59,7 @@ canonical JSON encoding of each supplied payload, and compares digests.
 
 DEPENDENCIES. The structure, integrity-hash and chain paths are standard library
 only, so the unsigned case needs nothing installed. Checking an Ed25519
-signature, and anchored mode, need `cryptography` (pip install cryptography).
+signature, and anchored mode, need `cryptography` (python3 -m pip install cryptography).
 If it is absent, a signed receipt is reported INCOMPLETE — never a pass. See
 "Why a dependency" in the README.
 

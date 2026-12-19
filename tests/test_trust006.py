@@ -18,7 +18,7 @@ import sys
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from test_s3_conformance import VERIFIED, Base, anchored_world, bundle
+from test_s3_conformance import INCOMPLETE, VERIFIED, Base, anchored_world, bundle
 
 WARNING_LINE = re.compile(r"(?m)^WARNING: TEST BUNDLE\. ")
 # A claim is the upper-case status word not negated by "NOT " (the verifier's claim
@@ -59,6 +59,19 @@ class Trust006(Base):
             self.assertNotRegex(line, CLAIM, f"anchored/certified claim in: {line}")
         self.assertIn("NOT ANCHORED", out)
         self.assertNotRegex(out, TRUST006_LINE)
+
+    def test_key_given_to_self_rooted_bundle_is_incomplete(self):
+        """N7: --key must never be silently unused. A bundle that supplies its own root, checked
+        with --key and no --root-key, is INCOMPLETE; with --root-key beside it, it is anchored."""
+        root, p = self.world()
+        stranger = anchored_world()[0]
+        rc, ctl = self.run_tool(p, "--root-key", self.keyfile(root), "--key", self.keyfile(stranger))
+        self.assertEqual(rc, VERIFIED, ctl)                               # baseline beside it
+        for extra in ((), ("--require-signature",)):
+            with self.subTest(flags=extra):
+                rc, out = self.run_tool(p, "--key", self.keyfile(stranger), *extra)
+                self.assertEqual(rc, INCOMPLETE, out)
+                self.assertRegex(out, r"(?m)^INCOMPLETE \[TV-LOAD-002\] .*--key")
 
 
 if __name__ == "__main__":

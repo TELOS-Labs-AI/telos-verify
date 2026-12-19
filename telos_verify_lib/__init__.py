@@ -11,4 +11,8 @@ Modules, in the order a run uses them:
   anchored  section 4: projection, certificates, checkpoint ordering
   cli       argument parsing and the run itself
   report    the verdict block
+  bundle    --bundle: one telos.bundle.v1 proof bundle (contract C3)
 """
+from .bundle import verify_bundle
+
+__all__ = ["verify_bundle"]

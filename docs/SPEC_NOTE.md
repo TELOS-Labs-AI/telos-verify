@@ -6,6 +6,14 @@ lets a Draft 2020-12 validator check that structure. A schema does not recompute
 the payload hash, verify chain links, or authenticate a signature; those are
 separate executable checks.
 
+The SDK publishes its [unsigned receipt format](https://telos-labs.ai/depth/docs/receipt-spec)
+and [unsigned JSON Schema](https://telos-labs.ai/depth/docs/receipt-spec.schema.json).
+The bundled unsigned schema has the same validation keywords as the published
+copy reviewed here. Its identifier, title, and some descriptions differ.
+For an SDK action receipt, the verifier recomputes `integrity_hash` from the
+canonical JSON of the supplied payload. The raw arguments used for
+`action_params_hash` are separate inputs, as described below.
+
 ## Deliberately outside this schema
 
 Being explicit is better than letting a reader assume the published surface is

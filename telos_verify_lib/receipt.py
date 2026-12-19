@@ -73,7 +73,7 @@ def _can_check(name: str, keys, r: Result) -> bool:
             f"{name}: receipt is signed, but the `cryptography` package is not "
             "installed, so this tool cannot check Ed25519. PAYLOAD-TO-HASH "
             "BINDING established; signature NOT checked. Install it with "
-            "`pip install cryptography` and run again."
+            "`python3 -m pip install cryptography` and run again."
         )
         return False
 
@@ -92,24 +92,36 @@ def _can_check(name: str, keys, r: Result) -> bool:
 def _verified_under(name: str, sig: dict, kid: str, r: Result) -> bool:
     """The signature verified under `kid`; True unless the receipt names another key."""
     claimed_kid = sig.get("key_id")
+    named = _named_key(sig)
+    if named is not None and named != kid:
+        r.fail("TV-SIG-009", f"{name}: public_key does not name the verifying key: the signature "
+               f"verifies under {kid[:23]}..., but the receipt prints {str(named)[:23]}...")
+        return False
     if claimed_kid is not None and claimed_kid != kid:
         r.fail("TV-SIG-009", f"{name}: key_id does not name the verifying key: the signature "
                f"verifies under {kid[:23]}..., but the receipt names {str(claimed_kid)[:23]}...")
         return False
+    r.sig_ok += 1
     r.note(f"ok    {name}  SIGNATURE CHECKED: Ed25519 signature verifies "
            f"under caller-supplied key {kid[:23]}...")
     return True
 
 
+def _named_key(sig: dict):
+    """The key id of the receipt's printed public_key, or None when it prints none or none that decodes."""
+    pk = sig.get("public_key")
+    if not isinstance(pk, str):
+        return None
+    try:
+        return key_id(base64.b64decode(pk, validate=True))
+    except (binascii.Error, ValueError):
+        return None
+
+
 def _explain_mismatch(name: str, sig: dict, keys, r: Result) -> None:
     """FAIL a signature that verified under no supplied key, naming what the receipt claims."""
-    claimed = None
     pk = sig.get("public_key")
-    if isinstance(pk, str):
-        try:
-            claimed = key_id(base64.b64decode(pk, validate=True))
-        except (binascii.Error, ValueError):
-            claimed = None
+    claimed = _named_key(sig)
     if claimed is None and isinstance(sig.get("key_id"), str):
         claimed = sig["key_id"]
     trusted = {k for k, _ in keys}

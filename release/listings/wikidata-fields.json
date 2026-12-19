@@ -1,0 +1,8 @@
+{
+  "description": "Offline checker for TELOS receipts and TES session downloads",
+  "label": "telos-verify",
+  "license": "Apache-2.0",
+  "software version": "0.1.0",
+  "source code repository": "https://github.com/TELOS-Labs-AI/telos-verify",
+  "website": "https://telos-labs.ai"
+}

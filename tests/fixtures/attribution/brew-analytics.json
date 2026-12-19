@@ -1,0 +1,11 @@
+{
+  "category": "install",
+  "total_items": 3,
+  "start_date": "2026-11-19",
+  "end_date": "2026-12-19",
+  "items": [
+    {"number": 1, "formula": "other/tap/telos-verify", "count": "8,888"},
+    {"number": 2, "formula": "telos-verify", "count": "5,432"},
+    {"number": 3, "formula": "telos-labs-ai/tap/telos-verify", "count": "1,234"}
+  ]
+}

@@ -1,20 +1,29 @@
 # telos-verify
 
-An offline command-line verifier for TELOS receipts.
+Check a TELOS receipt on your own computer, offline.
 
-[Review this verifier in about 10 minutes](REVIEWING.md).
+A TELOS receipt is a JSON file that typically records an action by an AI agent.
+If someone gives you a receipt, `telos-verify` recomputes the hash
+from the canonical JSON encoding of each parsed payload
+and compares it with the recorded hash. You can check the links between
+sequenced receipts. With a public key you trust, you can also check a signature.
 
-Point it at a receipt, a directory of receipts, a JSON Lines chain file, or a test
-bundle. It checks each receipt's structure, recomputes the integrity hash from
-the canonical JSON encoding of each parsed payload, checks signatures against keys
-you supply, and, when at least two receipts carry sequence fields, checks their
-neighbouring links. It works after the fact, on records that already exist. The implementation
-contains no network client. For unsigned receipts it needs **no third-party Python
-package** and uses only the standard library. You still trust the Python runtime and
-the channel that supplied these files; zero additional dependencies is not zero
-supply-chain trust. The verifier is intentionally small enough to inspect.
+```bash
+python3 -m pip install "telos-verify[signed]"
+telos-verify receipt.json
+```
 
-It knows three receipt versions:
+`VERIFIED` means the applicable checks passed. It does not mean the recorded
+action happened or was correct. For receipts, exit code `0` means verified,
+`1` means a check failed, and `2` means verification could not be completed.
+A signed receipt needs a trusted key to pass. Supply it with `--key`.
+
+The examples below use files from the repository.
+[Clone it](#from-a-repository-checkout) to run them.
+[Try the examples in about 10 minutes](https://github.com/TELOS-Labs-AI/telos-verify/blob/v0.1.0/REVIEWING.md)
+with a walkthrough pinned to an earlier commit (`7bfa4970`).
+
+## Receipt versions
 
 | `receipt_version` | Signature | Notes |
 |---|---|---|
@@ -32,8 +41,20 @@ Public tools write the first two versions: `telos/0.1-unsigned` with the
 `telos/0.3-ed25519`. Terms such as "section 2", "S3" and
 "Lineage Chain" are defined under [Terms](#terms).
 
+## Choose a checker
+
+| File in hand | Checker | What the result covers |
+|---|---|---|
+| Action receipt JSON with `receipt_version`, `payload`, and `integrity_hash` | Run `telos-verify <file>` or use the [repository script](https://github.com/TELOS-Labs-AI/telos-verify/blob/v0.1.0/telos_verify.py) with `python3 telos_verify.py <file>`. | Checks structure and recomputes the payload hash. An unsigned match establishes integrity only. For a signed receipt, the verifier checks the signature against a key you supply or trust through anchored mode. |
+| `telos.bundle.v1` proof bundle | Run `telos-verify --bundle <file> --key trusted.pub` with an independently trusted public key. | Checks the purpose hash, receipts, chain, head and capture labels. Without an independent key, a sound bundle is INCOMPLETE. |
+| TES download beginning with `TES-SESSION-BUNDLE/1` or `TES-SESSION-BUNDLE/2` | Follow the [TES verification guide](https://telos-labs.ai/TES/verify-steps), or install `telos-receipt[native]` 0.1.3 with `pip install "telos-verify[session]"` and run `telos-verify --session`. | A verified Witness signature binds the payload digest to the enrolled key. Read the coverage line for gaps. `NOT ATTESTED` on a matching /1 file establishes internal consistency only. |
+| Native-v2 JSON Lines with `schema_version` set to `telos.operational.tool_call.v2` | Use the SDK’s [verify_native_receipts](https://github.com/TELOS-Labs-AI/telos-receipt/blob/405e406fa2159d71aad9df55034ae1befb063e0d/README.md#native-receipt-byte-integrity) with the retained bytes, expected SHA-256, and starting predecessor. | Checks the byte pin, row hashes, and predecessor links for the supplied rows. A supplied proof remains unverified. |
+| Record of Trust bundle containing `record-of-trust-export.json` and `SHA256SUMS` | Follow the [public Record guide](https://telos-labs.ai/record/bundle/README.md) to run `check_public.py` on the bundle. | `PASS` identifies checks performed, including public links and specified row signatures. `DECLARED` identifies commitments and withheld bindings. `NOT VERIFIED` identifies legacy envelopes with no defined signed message. |
+
 ## Terms
 
+- **TES** is the TELOS AI agent in the demo, and a TES download is a record of a session with that agent.
+- **Witness** is the signer whose public keys in the Record of Trust let you check signatures on TES session records.
 - **TELOS Receipt Standard v0.1 (TRS).** The specification these checks implement.
   It is not yet published. Until it is, the public statement of its rules is this
   README (in particular [Structure and field checks](#structure-and-field-checks)
@@ -53,8 +74,12 @@ Public tools write the first two versions: `telos/0.1-unsigned` with the
 
 ## What a passing check shows
 
-Exit `0` means every check that applied to the input passed. Depending on the input,
-that covers up to five things:
+You can check a single receipt, a directory of receipts, a JSON Lines chain
+file or a test bundle. Use `--bundle` for a proof bundle. The verifier works
+on existing records and contains no network client.
+
+For receipts and proof bundles, exit `0` means every applicable check passed.
+The input and options determine which checks apply.
 
 1. **Receipt structure and field forms.** Every receipt is checked against the
    structural rules of section 1 of the TELOS Receipt Standard v0.1 (check id
@@ -85,9 +110,11 @@ that covers up to five things:
 5. **When a receipt is signed and you supply a key**, its Ed25519 signature over the
    integrity hash verifies under a key you supplied (or, in anchored mode, under a
    deployment key that your root key certified).
+6. **For a proof bundle**, the purpose matches its hash, the receipts refer to
+   that purpose, the chain ends at the declared head, and the capture labels
+   agree with the reported counts. The signing key matches a key you supplied.
 
-The output names which of these were checked on each run. A check the output does
-not name was not performed.
+The text output names the main checks that applied. `--list-checks` lists them all.
 
 ## What a passing check does NOT show
 
@@ -122,8 +149,8 @@ and nothing about authorship or truth. Whoever can write the receipt can write
 any payload and its matching hash. The CLI therefore labels an unsigned success `UNSIGNED INTEGRITY
 ONLY — CONTENT NOT VALIDATED` and repeats the warning even under `--quiet`.
 
-This is stated in the TELOS whitepaper and it is repeated here because the tool
-should not be more confident than the artifact deserves.
+The tool states this explicitly because its output should not be more confident
+than the artifact deserves.
 
 The signed versions change `receipt_version`, fill `signature`, and change
 `signing_status`. A checked signature establishes only that the signature verifies
@@ -142,9 +169,20 @@ RFC 3339 date-time).
 
 ## Install
 
-For unsigned receipts there is no third-party package to install. The code has a
-Python 3.9 runtime floor. This release was exercised only on the exact
-interpreters named in [Tests](#tests); versions not named there remain unverified.
+```bash
+python3 -m pip install "telos-verify[signed]"
+```
+
+`telos-verify` requires Python 3.9 or later. See [Tests](#tests) for the
+versions each release was tested on.
+
+The `signed` extra installs [`cryptography`](https://pypi.org/project/cryptography/),
+which you need to check Ed25519 signatures, use anchored mode or verify a
+proof bundle. For unsigned receipts alone, use `python3 -m pip install telos-verify`.
+Those checks use only the Python standard library. You still need to trust the
+Python runtime and the channel that supplied the files.
+
+### From a repository checkout
 
 ```bash
 git clone https://github.com/TELOS-Labs-AI/telos-verify.git
@@ -152,11 +190,11 @@ cd telos-verify
 python3 telos_verify.py --help
 ```
 
-To check Ed25519 signatures, or to use anchored mode, you also need
-[`cryptography`](https://pypi.org/project/cryptography/):
+For signatures, proof bundles and anchored mode, install the same dependency
+in your checkout's Python environment.
 
 ```bash
-pip install cryptography
+python3 -m pip install cryptography
 ```
 
 ### Why a dependency, and why only this one
@@ -172,7 +210,71 @@ INCOMPLETE (`TV-SIG-010`) with an instruction to install it. It is never treated
 a pass. Two tests run the tool with `import cryptography` made to fail and check both
 behaviours.
 
+### GitHub Actions and pre-commit
+
+The GitHub Action installs the pinned `telos-verify[signed]==0.1.0` package with
+`python3 -m pip`. It needs that release and its dependencies on the runner's
+package index or in its wheel cache. On a PEP 668 externally managed Python,
+use `actions/setup-python` first or put a virtual environment's bin directory
+on the runner's PATH for both steps. Verification itself is offline.
+
+Set `path` to the file and `key` to one independently trusted public key file.
+Set `bundle: "true"` for a `telos.bundle.v1` proof with any filename. The
+default `auto` recognizes `bundle-<8 lowercase hex digits>.telos.json`.
+Use `bundle: "false"` to force receipt mode and `json: "true"` for JSON.
+The action returns the verifier's status and exposes it as `exit-code`
+(0 verified, 1 failed, 2 incomplete). Read that output from a step with
+`if: always()` so it can run after a failed verification.
+
+The pre-commit hook uses Bash and a Python environment with `cryptography`.
+Under the repository's `hooks` list in `.pre-commit-config.yaml`, configure
+the trusted public key with `args`. The hook accepts both `--key FILE` and
+`--key=FILE`. Repeat either form to trust additional keys.
+
+```yaml
+- id: telos-verify
+  args: ["--key", "trusted.pub"]
+```
+
+When you supply a key, both the action and the hook pass `--require-signature`.
+A valid receipt signed by a trusted key returns 0. An otherwise valid unsigned
+receipt returns 2 (`INCOMPLETE`, `TV-SIG-008`). Without a key, an unsigned
+receipt can still return 0 for integrity alone.
+The action and the hook pass trusted keys only through `--key`. Neither
+supports `--root-key`. When you supply a key, both return 2 (`INCOMPLETE`,
+`TV-LOAD-002`) for an otherwise valid self-rooted test bundle (`trs-test-bundle/0.1`).
+
+By default, the hook runs on `bundle-<8 lowercase hex digits>.telos.json`
+and on `.json` filenames containing `receipt` as a separate word. A dot,
+hyphen or underscore separates words. For example, the hook matches
+`receipt.json` and `my-receipt_1.json` but skips `receipts.json`.
+Override `files` in `.pre-commit-config.yaml` to match other names.
+The hook reports each failure. A failed check takes precedence over an incomplete
+one. A sound proof bundle without an independent key returns 2.
+
+See the [install channel map](https://github.com/TELOS-Labs-AI/telos-verify/blob/v0.1.0/docs/ATTRIBUTION.md)
+for the artifact names used by each channel.
+
 ## Usage
+
+For a TES download, use Python 3.11 or later, the telos-receipt SDK with
+`verify_session`, and its Ed25519 dependency. The verifier wheel groups these
+dependencies under the `session` extra. Obtain the public Record directory
+separately as described in the [TES verification guide](https://telos-labs.ai/TES/verify-steps).
+Newer downloads carry two signatures, Ed25519 and the post-quantum SLH-DSA-SHA2-128s.
+Checking those needs `trust/slh-dsa/witness-enrollment.json` from the same directory.
+
+```bash
+telos-verify --session tes-session-bundle.txt record/bundle
+python3 telos_verify.py --session tes-session-bundle.txt record/bundle
+```
+
+Both commands print the session checker's lines. Exit 0 means the attested
+check passed, 1 means a check failed, and 2 means verification was unavailable.
+For exit 3, read the attestation and coverage lines together. The session can
+be unattested or carry a verified attestation with incomplete coverage.
+For receipt files, the installed `telos-verify` command accepts the same
+arguments as the script.
 
 ```bash
 python3 telos_verify.py <path-to-receipt.json>     # one receipt
@@ -189,11 +291,14 @@ python3 telos_verify.py --list-checks              # print every check id
 
 | Flag | Effect |
 |---|---|
+| `--session FILE RECORD_DIRECTORY` | Check a TES download against separately obtained public Record files. Use `pip install "telos-verify[session]"` for `telos-receipt[native]` 0.1.3. Put `--session` first. The SDK's `native` extra requires `cryptography>=50.0.2`. The standalone `verify_session_record.py` requires `cryptography==48.0.1` for signatures. With `cryptography>=50.0.2` it reports `UNAVAILABLE: DEPENDENCY` (exit 2). |
 | `--quiet` | Suppress per-receipt trace while retaining the verdict and safety notes. On a nonzero result, re-run without `--quiet` for the diagnostic reason. |
 | `--key FILE` | A public key **you already trust**, as PEM or as the 32 raw key bytes in canonical base64 or hex. Repeatable. Signatures are checked only against keys given here. A small-order or non-canonical key is refused (`TV-KEY-001`). |
 | `--require-signature` | Report INCOMPLETE rather than VERIFIED (UNSIGNED INTEGRITY ONLY) when a receipt carries no signature this tool could check. Off by default because the integrity-only profile is supported. |
 | `--expected-head SHA256` | Compare the linked chain's observed head with an independently obtained `sha256:<64 lowercase hex>` value. A mismatch is FAILED (exit 1). |
 | `--expected-head-file FILE` | Read that expected digest from a file. Mutually exclusive with `--expected-head`. |
+| `--bundle FILE` | Verify one TELOS proof bundle (`telos.bundle.v1`): the purpose hash, every receipt, the chain, the head and the capture labels. The key a bundle carries is not a trust anchor: without `--key` a sound bundle is INCOMPLETE ("Not altered since it was signed. Who made it: not yet confirmed.", exit 2), with the maker's key it is VERIFIED (exit 0), and with any other key it is FAILED (exit 1). With `--json` the object adds `origin` {state, key_fingerprint}. Library: `from telos_verify_lib import verify_bundle`. |
+| `--json` | Print one `telos.verify.result.v1` JSON object on stdout instead of the text report: verdict, exit code, input kind and sha256, every FAIL or INCOMPLETE check (as `FAIL` / `UNAVAILABLE`), chain length and head, signature state. The exit code is unchanged. An empty `checks` list means no check reported a problem; the `verdict` field carries the result. |
 | `--root-key FILE` | Anchored mode: the root public key you already trust. Needs `--trust-dir`, unless the input is a test bundle. See [Anchored mode](#anchored-mode). |
 | `--trust-dir DIR` | Anchored mode: a directory of `*.cert.json` certificates plus `projection.jsonl`. |
 | `--list-checks` | Print every check id, the state it produces, and a one-line description, then exit `0`. |
@@ -202,7 +307,7 @@ python3 telos_verify.py --list-checks              # print every check id
 
 | Code | State | Meaning |
 |---|---|---|
-| `0` | VERIFIED | Every implemented check that applied passed: structure and field checks, the payload-to-hash check, and any linkage, head-pin, signature or anchored check explicitly named in the output. For unsigned input it does not validate payload claims. |
+| `0` | VERIFIED | Every implemented check that applied passed: structure and field checks, the payload-to-hash check, and any linkage, head-pin, signature or anchored check that applied. For unsigned input it does not validate payload claims. |
 | `1` | FAILED | At least one named check was contradicted: for example a structure or field check, a hash mismatch, a payload value outside the canonical domain, a broken chain link, a head-pin mismatch, or a signature that does not verify under a key you supplied. The tool does not identify authorship or decide which conflicting input is authoritative. |
 | `2` | INCOMPLETE | Verification could not be completed: for example unreadable input, a file that is not a receipt object, a file that repeats a JSON member name, an unknown contract version, a refused `--key`, or a receipt claiming a signature while the material needed to check it is absent. |
 
@@ -215,7 +320,7 @@ echo VERIFIED` prints nothing unless the exit code is `0`.
 
 Every FAIL and INCOMPLETE line names one check id in brackets, such as
 `[TV-HASH-004]`, and any run with a FAIL or INCOMPLETE line ends with a note
-saying so (`TV-OUT-001`). `--list-checks` prints all 60 check ids:
+saying so (`TV-OUT-001`). `--list-checks` prints every check id.
 
 ```
 $ python3 telos_verify.py --list-checks | head -n 3
@@ -604,7 +709,7 @@ and signed heads you get will differ from the ones shown. The test suite builds
 its own signed receipts the same way:
 
 ```bash
-pip install cryptography
+python3 -m pip install cryptography
 python3 -m unittest discover -s tests -v
 ```
 
@@ -656,8 +761,10 @@ them. Trust material is never partly loaded: any unusable file refuses the whole
 directory.
 
 A test bundle run without `--root-key` uses the root key the bundle asserts for
-itself. That root is not a trust anchor, so the verdict says `SELF-ROOTED TEST
+itself. That root is not a trust anchor, so a passing verdict says `SELF-ROOTED TEST
 BUNDLE — NOT ANCHORED` and a `WARNING: TEST BUNDLE` follows it (`TV-TRUST-006`).
+If you supply `--key` without `--root-key`, the verifier reports `INCOMPLETE`
+(`TV-LOAD-002`) because the supplied key cannot anchor the bundle.
 Pass `--root-key` with a root you obtained independently to anchor it.
 
 An anchored pass shows that the signatures trace back to the root key you supplied
@@ -698,9 +805,12 @@ $ echo $?
 2
 ```
 
-The refusal is recursive: a duplicate nested anywhere inside the payload is
-caught the same way. This tool exists so a person can be confident about what a
-file says, and a file that says two things cannot support that.
+The verifier also catches duplicate names nested anywhere inside the payload.
+A file that says two things cannot be checked reliably, so the tool refuses it.
+
+JSON nested more than 100 levels deep is refused the same way (`INCOMPLETE`,
+`[TV-LOAD-001]`, exit 2) before any check reads it. No receipt or bundle needs
+that depth, and the refusal is the same on every supported Python version.
 
 ## What the verdict sentence is allowed to claim
 
@@ -804,8 +914,8 @@ a failure.
 
 So: when the output explicitly says `CHAIN LINKAGE CHECKED`, the sequenced
 receipts you were given start at genesis and their neighbouring links have no
-gap. Exit `0` without that line is only a pass on the other checks named in the
-output. Neither case means you were given every receipt.
+gap. Exit `0` without that line is only a pass on the other checks that applied.
+Neither case means you were given every receipt.
 
 ## How the hash is computed
 
@@ -844,15 +954,23 @@ file for `telos/0.3-ed25519`. The verifier does not load either file; its own
 structure checks are described in
 [Structure and field checks](#structure-and-field-checks). If you want a JSON
 Schema validator's opinion as well, run a Draft 2020-12 validator against these
-files separately. If a copy is hosted elsewhere, compare it independently; the
-verifier does not fetch or establish the identity or currency of a remote copy.
-See `docs/SPEC_NOTE.md` for scope.
+files separately. The SDK publishes its [unsigned receipt format](https://telos-labs.ai/depth/docs/receipt-spec)
+and [unsigned JSON Schema](https://telos-labs.ai/depth/docs/receipt-spec.schema.json).
+The [spec note](https://github.com/TELOS-Labs-AI/telos-verify/blob/v0.1.0/docs/SPEC_NOTE.md)
+explains how the two unsigned schemas compare
+and which digests the SDK and verifier compute.
 
-## Repository contents
+## Key verification files in the repository
 
 ```
 telos_verify.py                     the verifier's entry point
-telos_verify_lib/                   the implementation; stdlib only except the signature path
+telos_verify_lib/                   receipt, proof bundle and session checks
+pyproject.toml                      package metadata, optional dependencies and CLI entry point
+action.yml                          GitHub Action
+.pre-commit-hooks.yaml              pre-commit hook and default filename patterns
+REVIEWING.md                        walkthrough of the examples at an earlier commit
+tools/                              listing generator and attribution tools
+release/                            release metadata and generated listings
 telos_sign.py                       operator-invoked keygen/signer for telos/0.2-ed25519; requires cryptography
 tests/                              executable tests; keys are generated inside the tests
 tests/sabotage_harness.py           copy-only mutations that check named tests can fail
@@ -864,6 +982,8 @@ vectors/sample-receipt.json         a single action receipt, for the one-file ca
 docs/receipt-spec.schema.json       JSON Schema for the unsigned envelope
 docs/receipt-spec-signed.schema.json  JSON Schema for the Ed25519-signed (0.2) envelope
 docs/SPEC_NOTE.md                   scope and boundaries of the published spec
+docs/RELEASING.md                   release procedure and listing regeneration
+docs/ATTRIBUTION.md                 install channels and artifact names
 LICENSE                             Apache 2.0
 NOTICE                              copyright and attribution
 ```
@@ -874,11 +994,11 @@ generated in a temporary directory when the tests run, and deleted with it.
 ## Tests
 
 ```bash
-pip install cryptography
+python3 -m pip install cryptography
 python3 -m unittest discover -s tests -v
 ```
 
-284 tests. Most drive the command-line tool in a subprocess and assert on exit
+482 tests. Most drive the command-line tool in a subprocess and assert on exit
 codes, because the exit code is what you would wire into CI; some call library
 functions directly. They include
 the signature negative controls above, the duplicate-key refusal on both the signed
@@ -892,20 +1012,23 @@ still tell good from bad, and two tests that run with `import cryptography` made
 to fail, to show that the unsigned path needs no dependency and that the signed
 path degrades to INCOMPLETE rather than to a pass.
 
-The suite itself needs `cryptography`: most test modules import it to generate
-keys.
+The suite needs `cryptography` for temporary test keys and Python 3.11 or
+later for the listing generator's `tomllib` tests.
 
-Runs for this commit, each `Ran 284 tests` and `OK`:
+For release 0.1.0, the full suite passed (`Ran 482 tests`, `OK`) on Python
+3.11.14 with `cryptography` 48.0.1, Python 3.12.13 with `cryptography` 46.0.5,
+and Python 3.14.5 with `cryptography` 49.0.0.
+`tests/test_readme_claims.py` fails if the total test count above is wrong.
+
+The earlier receipt-only suite passed all 284 tests on these interpreters:
 
 - Python 3.9.6 with cryptography 50.0.2
 - Python 3.11.14 with cryptography 50.0.2
 - Python 3.12.13 with cryptography 50.0.2
 
 Earlier commits, with fewer tests, were also run on Python 3.11.14 with
-cryptography 46.0.5 and on Python 3.14.5 with cryptography 49.0.0 and 50.0.1;
-those runs were not repeated at this count. Python 3.10, 3.13 and 3.14 are
-unverified at this commit. `tests/test_readme_claims.py` fails if the counts in
-this section stop matching the suite.
+cryptography 46.0.5 and on Python 3.14.5 with cryptography 49.0.0 and 50.0.1.
+Those results apply only to the earlier commits.
 
 `tests/sabotage_harness.py` breaks one named mechanism at a time in a disposable
 copy of the repository and reruns the tests meant to catch that break. It runs

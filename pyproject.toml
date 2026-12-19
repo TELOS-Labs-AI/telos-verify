@@ -1,0 +1,32 @@
+[build-system]
+requires = ["hatchling==1.27.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "telos-verify"
+version = "0.1.0"
+description = "Offline checker for TELOS receipts and TES session downloads"
+readme = "README.md"
+requires-python = ">=3.9"
+license = {text = "Apache-2.0"}
+
+[project.urls]
+Repository = "https://github.com/TELOS-Labs-AI/telos-verify"
+Issues = "https://github.com/TELOS-Labs-AI/telos-verify/issues"
+
+[project.optional-dependencies]
+signed = ["cryptography"]
+session = ["telos-receipt[native]==0.1.3"]
+
+[project.scripts]
+telos-verify = "telos_verify_lib.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["telos_verify_lib"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"vectors/sample-receipt.json" = "telos_verify_lib/vectors/sample-receipt.json"
+"NOTICE" = "telos_verify_lib/NOTICE"
+
+[tool.hatch.build.targets.sdist]
+only-include = ["telos_verify.py", "telos_verify_lib", "vectors/sample-receipt.json", "README.md", "LICENSE", "NOTICE", "pyproject.toml"]

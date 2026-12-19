@@ -1,9 +1,13 @@
 """Contract constants and the check registry (TELOS Receipt Standard v0.1)."""
 from __future__ import annotations
 
+import datetime
 import re
 
 VERIFIED, FAILED, INCOMPLETE = 0, 1, 2
+
+# Kept equal to pyproject.toml [project] version (tests/test_json_output.py checks it).
+TOOL_VERSION = "0.1.0"
 
 # The contract versions this tool understands. A receipt announcing anything
 # else is INCOMPLETE rather than FAILED: we decline to judge what we do not know.
@@ -98,6 +102,15 @@ CHECKS = {
     "TV-LOAD-003": ("INCOMPLETE", "the supplied expected head is malformed"),
     "TV-KEY-001": ("INCOMPLETE", "a caller-supplied public key is small-order or not a canonical point encoding"),
     "TV-KEY-002": ("FAILED", "a certificate or bundle public key is small-order or not a canonical point encoding"),
+    "TV-BUNDLE-001": ("INCOMPLETE", "proof bundle over 4 MB, or its schema is not telos.bundle.v1"),
+    "TV-BUNDLE-002": ("FAILED", "proof bundle does not have the telos.bundle.v1 shape"),
+    "TV-BUNDLE-003": ("FAILED", "the purpose (pa) or a receipt's pa_sha256 differs from the bundle's pa_sha256"),
+    "TV-BUNDLE-004": ("ANY", "the bundle's head differs from the verified chain head (INCOMPLETE if none was established)"),
+    "TV-BUNDLE-005": ("FAILED", "a capture label is unknown, or the declared capture counts differ from the receipts"),
+    "TV-BUNDLE-006": ("FAILED", "a receipt in the bundle is unsigned (telos/0.1-unsigned counts) or carries no sequence"),
+    "TV-BUNDLE-007": ("FAILED", "a receipt in the bundle is not the action_recorded form"),
+    "TV-ORIGIN-001": ("INCOMPLETE", "no independently supplied key, so who made the bundle is not established"),
+    "TV-ORIGIN-002": ("FAILED", "the bundle is signed by a key the caller did not supply"),
 }
 
 # Section 1 structure (schema/S1.schema.json of the standard), checked with the
@@ -119,8 +132,25 @@ AG_03 = ("boundary_flag", "specification_version", "observation_config_hash", "p
 RFC3339 = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}"
                      r"(\.[0-9]{1,9})?(Z|[+-][0-9]{2}:[0-9]{2})")
 SHA256_RE = re.compile(r"sha256:[0-9a-f]{64}")
+
+
+def rfc3339_ok(value) -> bool:
+    """An RFC 3339 date-time: the shape, a real calendar date, and a real clock time (leap second :60 allowed)."""
+    m = RFC3339.fullmatch(value) if isinstance(value, str) else None
+    if m is None:
+        return False
+    try:
+        datetime.date(int(value[0:4]), int(value[5:7]), int(value[8:10]))
+    except ValueError:
+        return False
+    off = m.group(2)
+    return (int(value[11:13]) <= 23 and int(value[14:16]) <= 59 and int(value[17:19]) <= 60
+            and (off == "Z" or (int(off[1:3]) <= 23 and int(off[4:6]) <= 59)))
 PUBKEY_RE = re.compile(r"[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=")
 MAX_INT = 2 ** 53 - 1
+# No document a verifier reads needs more nesting than this. Deeper input is
+# refused before any recursive check sees it, on every supported Python.
+MAX_JSON_DEPTH = 100
 
 # ---------------------------------------------------------------- anchored mode
 #
