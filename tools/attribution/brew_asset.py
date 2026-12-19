@@ -45,7 +45,8 @@ def main():
             except FileExistsError:
                 raise ValueError(f"{asset} already exists and was not checked. "
                                  "Stop, move the existing file aside and rerun.") from None
-            # Detect changes between the staged read and the link. Leave replacements alone.
+            # Cleanup skips a different inode at check time. samefile follows
+            # symlinks and cannot detect a swap between the check and unlink.
             try:
                 digest = check_digest(asset, expected)
             except (OSError, ValueError):

@@ -211,6 +211,9 @@ When you supply a key, both the action and the hook pass `--require-signature`.
 A valid receipt signed by a trusted key returns 0. An otherwise valid unsigned
 receipt returns 2 (`INCOMPLETE`, `TV-SIG-008`). Without a key, an unsigned
 receipt can still return 0 for integrity alone.
+The action and the hook pass trusted keys only through `--key`. Neither
+supports `--root-key`. When you supply a key, both return 2 (`INCOMPLETE`,
+`TV-LOAD-002`) for an otherwise valid self-rooted test bundle (`trs-test-bundle/0.1`).
 
 The hook checks receipt JSON files and the automatic bundle names above.
 It reports each failure. A failed check takes precedence over an incomplete
@@ -734,8 +737,10 @@ them. Trust material is never partly loaded: any unusable file refuses the whole
 directory.
 
 A test bundle run without `--root-key` uses the root key the bundle asserts for
-itself. That root is not a trust anchor, so the verdict says `SELF-ROOTED TEST
+itself. That root is not a trust anchor, so a passing verdict says `SELF-ROOTED TEST
 BUNDLE — NOT ANCHORED` and a `WARNING: TEST BUNDLE` follows it (`TV-TRUST-006`).
+If you supply `--key` without `--root-key`, the verifier reports `INCOMPLETE`
+(`TV-LOAD-002`) because the supplied key cannot anchor the bundle.
 Pass `--root-key` with a root you obtained independently to anchor it.
 
 An anchored pass shows that the signatures trace back to the root key you supplied
@@ -957,7 +962,7 @@ python3 -m pip install cryptography
 python3 -m unittest discover -s tests -v
 ```
 
-444 tests. Most drive the command-line tool in a subprocess and assert on exit
+452 tests. Most drive the command-line tool in a subprocess and assert on exit
 codes, because the exit code is what you would wire into CI; some call library
 functions directly. They include
 the signature negative controls above, the duplicate-key refusal on both the signed

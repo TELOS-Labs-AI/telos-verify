@@ -29,6 +29,8 @@ because the formula checks `sdist_sha256`. Reserve this URL for the formula.
 
 ## Prepare the brew asset before publication
 
+The `github-release` job creates and attaches both copies. Use these fallback steps only when the job cannot run.
+
 The release maintainer makes the brew asset and the direct download as
 independent copies of the same local PyPI sdist. Verify its attestation
 before preparing either file for the immutable GitHub release.
@@ -50,9 +52,13 @@ before preparing either file for the immutable GitHub release.
    place unchecked. Move it aside before rerunning. The maintainer checks
    provenance separately.
 3. Compare both printed digests with the attested digest. Stop on any
-   discrepancy. Attach both verified files under their printed names to the
-   matching draft tag. Confirm both names before publishing. The offline
-   tool performs no upload.
+   discrepancy. The offline tool performs no upload.
+4. With JB's approval, the maintainer must create a draft GitHub release
+   for `v{version}` targeting the approved commit and attach all five files
+   listed in [step 7 of the release guide](RELEASING.md#each-release).
+   Attach the wheel, the original PyPI sdist, the direct and Homebrew copies
+   under their printed names, and `SHA256SUMS` covering those four files.
+   Follow steps 7 and 8 to verify the draft before JB publishes it.
 
 ## Save the public responses by hand
 

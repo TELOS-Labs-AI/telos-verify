@@ -19,6 +19,7 @@ from tools.listings import gen
 
 ROOT = Path(__file__).resolve().parents[1]
 GEN = Path("tools/listings/gen.py")
+FIXTURES = ROOT / "tests/fixtures/listings"
 GOLDEN = ROOT / "tests/golden/listings"
 URL = "https://files.pythonhosted.org/packages/source/t/telos-verify/telos_verify-0.1.0.tar.gz"
 PIN = "ab09" * 16
@@ -44,7 +45,7 @@ class Listings(unittest.TestCase):
 
     def reset_inputs(self):
         for path in (self.release, self.project):
-            shutil.copyfile(ROOT / path.relative_to(self.root), path)
+            shutil.copyfile(FIXTURES / path.name, path)
 
     def output_path(self, name):
         return (self.root if str(name) in AT_ROOT else self.out) / name
@@ -69,10 +70,19 @@ class Listings(unittest.TestCase):
     def test_repository_listings_are_current(self):
         self.invoke(0, "--check", cwd=ROOT)
 
+    def test_live_metadata_matches_fixtures_between_releases(self):
+        live = tomllib.loads((ROOT / "release/release.toml").read_text(encoding="utf-8"))
+        fixture = tomllib.loads(self.release.read_text(encoding="utf-8"))
+        for field in ("version", "status", "sdist_url", "sdist_sha256"):
+            del live[field], fixture[field]
+        self.assertEqual(live, fixture)
+
+        live = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+        fixture = tomllib.loads(self.project.read_text(encoding="utf-8"))
+        del live["project"]["version"], fixture["project"]["version"]
+        self.assertEqual(live, fixture)
+
     def test_golden(self):
-        # Keep the reference draft stable across package version bumps.
-        self.change(self.project, version="0.1.0")
-        self.change(self.release, version="0.1.0", status="draft", sdist_url="", sdist_sha256="")
         self.invoke(0)
         self.assertEqual(self.outputs(), files(GOLDEN))
         self.invoke(0)
@@ -293,6 +303,7 @@ class Listings(unittest.TestCase):
         asset = self.root / "tap-only-0.1.0.tar.gz"
         copyfile = shutil.copyfile
         link = Path.hardlink_to
+        original_open = Path.open
 
         def corrupt_copy(source, staged):
             copyfile(source, staged)
@@ -306,7 +317,12 @@ class Listings(unittest.TestCase):
                 destination.unlink()
                 destination.write_bytes(b"unrelated file")
 
-        for fault in ("during copy", "after hash", "replaced"):
+        def open_file(path, *args, **kwargs):
+            if fault == "unreadable" and path == asset:
+                raise PermissionError("unreadable destination")
+            return original_open(path, *args, **kwargs)
+
+        for fault in ("during copy", "after hash", "replaced", "unreadable"):
             with (
                 self.subTest(fault=fault),
                 mock.patch.object(gen, "ROOT", self.root),
@@ -322,10 +338,11 @@ class Listings(unittest.TestCase):
                 output.truncate()
                 copy = corrupt_copy if fault == "during copy" else copyfile
                 with mock.patch.object(shutil, "copyfile", copy), \
+                        mock.patch.object(Path, "open", open_file), \
                         mock.patch.object(Path, "hardlink_to", autospec=True, side_effect=link_asset) as publish:
                     self.assertEqual(brew_asset.main(), 2)
                 self.assertEqual(publish.call_count, 0 if fault == "during copy" else 1)
-                self.assertIn("SHA-256", error.getvalue())
+                self.assertIn("unreadable destination" if fault == "unreadable" else "SHA-256", error.getvalue())
                 self.assertEqual(output.getvalue(), "")
                 if fault == "replaced":
                     self.assertEqual(asset.read_bytes(), b"unrelated file")
