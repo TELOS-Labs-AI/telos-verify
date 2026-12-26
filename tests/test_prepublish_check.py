@@ -2,6 +2,7 @@
 
 import contextlib
 import io
+import re
 import subprocess
 import sys
 import tomllib
@@ -114,7 +115,9 @@ class PrepublishCheck(unittest.TestCase):
     def test_repository_readme_links(self):
         root = Path(__file__).resolve().parents[1]
         readme = (root / "README.md").read_text(encoding="utf-8")
-        version = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
         paths = ["REVIEWING.md", "telos_verify.py", "docs/ATTRIBUTION.md", "docs/SPEC_NOTE.md"]
-        self.assertCountEqual(check.blob_urls(readme, version),
-                              [f"{BASE}{version}/{path}" for path in paths])
+        links = re.findall(r"github\.com/TELOS-Labs-AI/telos-verify/(?:blob|tree|raw)/([^/\s)]+)/([^\s)#]+)", readme)
+        self.assertCountEqual(links, [("main", path) for path in paths])
+        for path in paths:
+            with self.subTest(path=path):
+                self.assertTrue((root / path).is_file())
