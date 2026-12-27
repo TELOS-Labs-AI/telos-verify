@@ -261,7 +261,7 @@ def _certified_use(name: str, rec: dict, sig, cert: dict, r: Result) -> bool:
                "does not match child_key_id")
         return False
     # The Ed25519 check itself succeeded; later certificate, issuance or placement
-    # failures do not undo that (contract amendment 5, signatures.ed25519).
+    # failures do not undo that (signatures.ed25519).
     r.sig_ok += 1
 
     if cert.get("purpose") != "receipt_signing":

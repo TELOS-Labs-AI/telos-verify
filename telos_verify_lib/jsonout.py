@@ -1,4 +1,4 @@
-"""--json: the run as one telos.verify.result.v1 object (shared contract A3).
+"""--json: the run as one telos.verify.result.v1 object.
 
 Built only from what the run recorded in Result. `checks` lists every check
 that reported FAIL or UNAVAILABLE (INCOMPLETE); the tool does not track passes

@@ -115,7 +115,7 @@ def main(argv: list[str] | None = None) -> int:
         # listing's 0 as a verdict.
         ap.error("give either --list-checks or an input to verify, not both")
     if args.bundle is not None and (args.root_key or args.trust_dir):
-        # A bundle's origin is decided by --key alone (contract amendment 2); an
+        # A bundle's origin is decided by --key alone; an
         # anchored-mode option given here would otherwise be silently dropped.
         ap.error("--bundle takes --key for origin; give either --bundle or --root-key/--trust-dir, "
                  "not both")
@@ -230,7 +230,7 @@ def run(args) -> int:
 
 
 def origin(s: Run) -> dict:
-    """Amendment 2 origin for a PATH run: was the signer's key or root supplied independently?
+    """Origin for a PATH run: was the signer's key or root supplied independently?
 
     A self-rooted test bundle names its own root, so origin is not established.
     A root from --root-key, or a --key under which a signature verified, is

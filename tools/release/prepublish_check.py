@@ -10,6 +10,7 @@ from pathlib import Path
 from urllib.request import urlopen
 
 README = Path(__file__).resolve().parents[2] / "README.md"
+REFERENCE = README.parent / "docs" / "REFERENCE.md"
 BASE = "https://github.com/TELOS-Labs-AI/telos-verify/blob/v"
 
 
@@ -58,7 +59,7 @@ def main(argv=None, *, runner=subprocess.run, fetch=fetch_status):
         return int(failed)
 
     try:
-        urls = blob_urls(README.read_text(encoding="utf-8"), version)
+        urls = blob_urls("\n".join(p.read_text(encoding="utf-8") for p in (README, REFERENCE)), version)
     except (OSError, UnicodeError) as exc:
         print(f"FAIL README.md ({type(exc).__name__})")
         return 1

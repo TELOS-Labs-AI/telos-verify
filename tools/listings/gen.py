@@ -191,7 +191,7 @@ end
 """.format(**fields)
 
 
-# A1 accepts one path per invocation. C3 exports bundle-<head8>.telos.json.
+# The action accepts one path per invocation. A proof bundle is named bundle-<head8>.telos.json.
 BUNDLE = r"(^|/)bundle-[0-9a-f]{8}\.telos\.json$"
 
 

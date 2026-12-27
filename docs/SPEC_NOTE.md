@@ -52,8 +52,8 @@ the whole system.
 A Draft 2020-12 JSON Schema validator can check a receipt against the bundled
 schema files. `telos-verify` does **not** load or run those files. Instead it has
 its own structure and field checks, written in Python with the standard library,
-that follow the TELOS Receipt Standard v0.1 (not yet published; the README's
-Terms section says where its rules are stated):
+that follow the TELOS Receipt Standard v0.1 (not yet published; the
+Terms section of [REFERENCE.md](REFERENCE.md#terms) says where its rules are stated):
 
 - **Section 1 structure (`TV-SCHEMA-001`):** exactly the ten envelope members;
   string `kind`, `agent_id` and `engine`; an RFC 3339 `issued_at`; an object

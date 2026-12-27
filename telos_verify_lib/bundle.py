@@ -1,4 +1,4 @@
-"""--bundle: one telos.bundle.v1 proof bundle (shared contract C3, amendments 2-3).
+"""--bundle: one telos.bundle.v1 proof bundle.
 
 Every receipt in the bundle runs the ordinary receipt and chain checks. The
 bundle adds its own: shape, the PA hash, the head, capture labels, and origin.
@@ -44,7 +44,7 @@ class BundleRun:
         self.r = r
         self.loaded: list = []
         self.pa_sha256 = None       # 64 hex, set only when the PA hash matched
-        self.origin = None          # amendment 2 origin dict, None if never reached
+        self.origin = None          # origin dict, None if never reached
 
 
 def check_bundle(path: pathlib.Path, keys: list, r: Result, expected_head=None) -> BundleRun:
@@ -87,7 +87,7 @@ def _check(path: pathlib.Path, keys: list, b: BundleRun, expected_head) -> None:
 
 
 def _load(path: pathlib.Path, r: Result):
-    # One bounded read: the size refusal, the parse and the A3 digest all see the same bytes.
+    # One bounded read: the size refusal, the parse and the --json digest all see the same bytes.
     text = read_text(path, r, limit=MAX_BYTES)
     if text is None:
         return None
@@ -102,7 +102,7 @@ def _load(path: pathlib.Path, r: Result):
 
 
 def _shape(doc: dict, name: str, r: Result):
-    """The bundle key's 32 raw bytes if the bundle has the C3 shape; else None after a FAIL."""
+    """The bundle key's 32 raw bytes if the bundle has the telos.bundle.v1 shape; else None after a FAIL."""
     problems = []
     if set(doc) != TOP:
         extra, missing = sorted(set(doc) - TOP), sorted(TOP - set(doc))
@@ -211,7 +211,7 @@ def _single_genesis(rec: dict, r: Result) -> None:
 
 
 def _form_problems(rec: dict, p: dict) -> list:
-    """What makes a receipt not the C2 action_recorded form (amendment 3)."""
+    """What makes a receipt not the action_recorded form."""
     out = []
     if rec.get("kind") != KIND:
         out.append(f"kind is {rec.get('kind')!r}")
@@ -283,14 +283,14 @@ def _origin(raw: bytes, keys: list, b: BundleRun) -> None:
 
 
 def only_origin_unknown(r: Result) -> bool:
-    """INCOMPLETE solely because origin was not established: the Q10 amber line applies."""
+    """INCOMPLETE solely because origin was not established."""
     flagged = [line for line in r.lines if line.startswith(("FAIL [", "INCOMPLETE ["))]
     return r.state == INCOMPLETE and flagged and all(
         line.startswith("INCOMPLETE [TV-ORIGIN-001]") for line in flagged)
 
 
 def verify_bundle(path, key_paths=()) -> dict:
-    """Library entry (contract A4): the A3 dict for one bundle, as `--bundle --json` prints it."""
+    """Library entry: the result dict for one bundle, as `--bundle --json` prints it."""
     from .cli import caller_keys
     from .common import TOOL_VERSION
 
