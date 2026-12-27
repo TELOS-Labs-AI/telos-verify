@@ -38,7 +38,7 @@ Checking a signature needs one package:
 python3 -m pip install cryptography
 ```
 
-Make a practice key, sign the sample with it, and check the result:
+The signing commands below are for macOS and Linux. Make a practice key, sign the sample with it, and check the result:
 
 ```bash
 python3 telos_sign.py keygen --out-dir ../telos-try
