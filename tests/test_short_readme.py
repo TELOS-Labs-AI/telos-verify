@@ -17,6 +17,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 PAGES = [ROOT / "README.md", ROOT / "docs" / "REFERENCE.md"]
 README = PAGES[0].read_text(encoding="utf-8")
 TABLE_ROWS = 5
+OPTION = r"(?<![\w-])--[a-z][\w-]*"
 UNSIGNED_PASSES = ""
 KINDS = {"SIGNED": "which kind: signed,", "UNSIGNED INTEGRITY ONLY": "unsigned integrity only",
          "MIXED AUTHENTICATION": "a mix of the two", "SELF-ROOTED TEST BUNDLE": "a test bundle under its own key"}
@@ -118,10 +119,10 @@ class Commands(unittest.TestCase):
                 self.assertEqual(json.loads(self.also(command + " --json", 0))["exit_code"], 0)
 
     def test_every_option_on_the_page_exists(self):
-        known = set(re.findall(r"--[a-z][a-z-]+", self.also("python3 telos_verify.py --help", 0)))
+        known = set(re.findall(OPTION, self.also("python3 telos_verify.py --help", 0)))
         for part in ("keygen", "sign"):
-            known |= set(re.findall(r"--[a-z][a-z-]+", self.also(f"python3 telos_sign.py {part} --help", 0)))
-        named = set(re.findall(r"(?<![\w-])--[a-z][a-z-]+", README))
+            known |= set(re.findall(OPTION, self.also(f"python3 telos_sign.py {part} --help", 0)))
+        named = set(re.findall(OPTION, README))
         self.assertIn("--expected-head", named)
         self.assertEqual(named - known, set())
 
@@ -156,7 +157,7 @@ class Commands(unittest.TestCase):
         self.shown(1, self.also(plain.replace(" --quiet", ""), 1))
 
     def test_a_folder_without_its_newest_receipts_passes_until_the_head_is_given(self):
-        self.assertIn("with the newest receipts removed, the rest still passes unless you give `--expected-head`", README)
+        self.assertIn("with the newest receipts removed, the rest still passes unless you give `--expected-head` or `--expected-head-file`", README)
         plain = "python3 telos_verify.py vectors/valid"
         pinned = plain + " --expected-head-file vectors/valid/HEAD.sha256"
         self.also(plain, 0)

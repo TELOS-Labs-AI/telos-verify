@@ -64,7 +64,7 @@ A signed receipt may also show the key that signed it. Do not trust that copy: a
 | 1 | `FAILED` | At least one check failed. |
 | 2 | `INCOMPLETE` | A check could not be completed, for example because a key is missing. |
 
-A pass does not show that the action happened or that it was right. The agent's name, the kind of receipt, the engine and the time of issue (`agent_id`, `kind`, `engine`, `issued_at`) are outside the fingerprint and the signature, so a pass does not show that they are unchanged. It does not show that a folder is complete: with the newest receipts removed, the rest still passes unless you give `--expected-head`. Anyone can make an unsigned receipt that passes. To accept only signed receipts, add `--require-signature` and a key with `--key`: an unsigned receipt then gives `INCOMPLETE`.
+A pass does not show that the action happened or that it was right. The agent's name, the kind of receipt, the engine and the time of issue (`agent_id`, `kind`, `engine`, `issued_at`) are outside the fingerprint and the signature, so a pass does not show that they are unchanged. It does not show that a folder is complete: with the newest receipts removed, the rest still passes unless you give `--expected-head` or `--expected-head-file`. Anyone can make an unsigned receipt that passes. To accept only signed receipts, add `--require-signature` and a key with `--key`: an unsigned receipt then gives `INCOMPLETE`.
 
 ## Commands
 

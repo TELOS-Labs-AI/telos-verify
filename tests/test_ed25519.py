@@ -551,6 +551,8 @@ class UnsignedContentMessaging(unittest.TestCase):
         self.assertIn("does not by itself identify who wrote the receipt", normalized)
         self.assertNotIn("recomputes the hash from\nthe payload bytes", readme)
         self.assertNotIn("The bytes are intact and the tool says so", readme)
+        self.assertIn("shows whether the payload, the part that says what was done, still matches the fingerprint",
+                      (REPO / "README.md").read_text(encoding="utf-8"))
         for page in (readme, (REPO / "README.md").read_text(encoding="utf-8")):
             self.assertNotRegex(page, r"(?i)\bthe contents\b")
             self.assertRegex(page, r"(?i)\bthe payload\b")
