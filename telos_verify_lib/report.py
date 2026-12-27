@@ -38,7 +38,7 @@ def chain_notes(r: Result) -> list[str]:
     # end it could not reach. The head hash goes in the NOTE rather than only
     # in the trace, because --quiet prints the verdict alone and the head is
     # the one value an outside record can be pinned against.
-    # F1: "these receipts" is a claim about the WHOLE set. When some
+    # "These receipts" is a claim about the WHOLE set. When some
     # receipts carry no `sequence` they were never linked at all, so that
     # sentence asserts work the run did not perform. Name the covered
     # subset instead, and carry the exclusion into the verdict block so it

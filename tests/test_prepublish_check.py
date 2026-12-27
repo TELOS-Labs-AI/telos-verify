@@ -112,9 +112,16 @@ class PrepublishCheck(unittest.TestCase):
         self.exercise()
         self.exercise(readme=f"[old]({BASE}1.2.2/old.md)", urls=[], failed="README.md")
 
+    def test_a_broken_link_in_the_reference_page_fails_the_run(self):
+        with patch.object(check, "REFERENCE") as page:
+            page.read_text.return_value = f"[third]({BASE}1.2.3/third.md)"
+            more = [*URLS, BASE + "1.2.3/third.md"]
+            self.exercise(http=(200, 200, 200), urls=more)
+            self.exercise(http=(200, 200, 404), urls=more, failed=more[-1])
+
     def test_repository_readme_links(self):
         root = Path(__file__).resolve().parents[1]
-        readme = (root / "README.md").read_text(encoding="utf-8")
+        readme = "\n".join((root / name).read_text(encoding="utf-8") for name in ("README.md", "docs/REFERENCE.md"))
         paths = ["REVIEWING.md", "telos_verify.py", "docs/ATTRIBUTION.md", "docs/SPEC_NOTE.md"]
         links = re.findall(r"github\.com/TELOS-Labs-AI/telos-verify/(?:blob|tree|raw)/([^/\s)]+)/([^\s)#]+)", readme)
         self.assertCountEqual(links, [("main", path) for path in paths])

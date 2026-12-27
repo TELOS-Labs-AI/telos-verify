@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""--bundle: one telos.bundle.v1 proof bundle (shared contract C3, amendments 2-3).
+"""--bundle: one telos.bundle.v1 proof bundle.
 
 Every keypair is generated fresh in a temporary directory and destroyed with
 it; no key material is committed. Each invalid bundle is checked beside the
@@ -146,7 +146,7 @@ class Bundle(unittest.TestCase):
         self.assertEqual((rc, d["verdict"]), (0, "VERIFIED"), d["checks"])
         return d
 
-    # --- the three origin states (amendment 2) ---------------------------------
+    # --- the three origin states ---------------------------------
     def test_matching_key_is_verified(self):
         d = self.assert_good_verified()
         self.assertEqual(d["checks"], [])

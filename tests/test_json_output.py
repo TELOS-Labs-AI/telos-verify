@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""--json: one telos.verify.result.v1 object on stdout (contract A3).
+"""--json: one telos.verify.result.v1 object on stdout.
 
 Each invalid input is tested beside a valid one, and every assertion is on the
 real CLI in a subprocess, because the JSON and the exit code are what a CI

@@ -61,7 +61,7 @@ DEPENDENCIES. The structure, integrity-hash and chain paths are standard library
 only, so the unsigned case needs nothing installed. Checking an Ed25519
 signature, and anchored mode, need `cryptography` (python3 -m pip install cryptography).
 If it is absent, a signed receipt is reported INCOMPLETE — never a pass. See
-"Why a dependency" in the README.
+"Why a dependency" in docs/REFERENCE.md.
 
 EXIT CODES, three states (every FAIL and INCOMPLETE line names its check id;
 --list-checks prints them all)

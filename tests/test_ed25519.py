@@ -544,7 +544,7 @@ class UnsignedContentMessaging(unittest.TestCase):
                 self.assertNotIn("commitment to the exact", description)
 
     def test_readme_scopes_hashes_to_canonical_json_and_signature_failure_to_nonverification(self):
-        readme = (REPO / "README.md").read_text()
+        readme = (REPO / "docs" / "REFERENCE.md").read_text()
         normalized = re.sub(r"\s+", " ", readme)
         self.assertIn("canonical JSON encoding of each parsed payload", readme)
         self.assertIn("only that canonical JSON of the supplied payload agrees", normalized)
@@ -912,7 +912,7 @@ class Ed25519Path(unittest.TestCase):
 
 
 # ---------------------------------------------------------------------------
-# Independent review findings, 2026-08-31.
+# Defects found on 2026-08-31.
 # Every test below was written against a REPRODUCED defect: each one was seen
 # red on the unmodified tool before the fix existed, and each is mutation-tested:
 # it goes red when the specific mechanism it names is broken.
@@ -935,7 +935,7 @@ def mint_unsigned(payload: dict) -> dict:
 
 
 class Round3_H1_LinkageRequiresANeighbour(unittest.TestCase):
-    """Round 3 HIGH — one participant cannot prove a linkage property.
+    """One participant cannot prove a linkage property.
 
     One sequenced receipt has zero neighbouring edges. Adding an unsequenced
     bystander must not promote it from NOT EVALUABLE to CHAIN LINKAGE CHECKED.

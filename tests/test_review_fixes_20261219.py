@@ -73,7 +73,7 @@ class Tmp(unittest.TestCase):
 
 # ---------------------------------------------------------------- json review
 class DigestIsOfTheBytesVerified(Tmp):
-    """H1: the A3 digest names the bytes that were verified, never a later read."""
+    """The --json digest names the bytes that were verified, never a later read."""
 
     def test_swap_at_report_time_keeps_verified_digest(self):
         good = VALID / "004_harmbench.json"
@@ -231,7 +231,7 @@ class BundleCase(Tmp):
 
 
 class BundleC2Rules(BundleCase):
-    """HIGH 1: sequence 0 is the pa_bind with a live capture; 0.2 only; engine none."""
+    """Sequence 0 is the pa_bind with a live capture; 0.2 only; engine none."""
 
     def mutate_payload(self, n, **over):
         b = copy.deepcopy(self.good)
@@ -282,7 +282,7 @@ class BundleC2Rules(BundleCase):
 
 
 class BundleCallerConstraints(BundleCase):
-    """HIGH 2: options a bundle run cannot honour are refused, and head pins apply."""
+    """Options a bundle run cannot honour are refused, and head pins apply."""
 
     def test_expected_head_applies(self):
         d = self.assert_good("--expected-head", self.good["head"])
@@ -311,7 +311,7 @@ class BundleCallerConstraints(BundleCase):
 
 
 class BundleReadsOnce(BundleCase):
-    """HIGH 3: one bounded read; the digest is of those bytes; a refused input is not hashed."""
+    """One bounded read; the digest is of those bytes; a refused input is not hashed."""
 
     def opens_of(self, target, argv):
         seen = []
@@ -365,7 +365,6 @@ class BundleReadsOnce(BundleCase):
 
 
 
-# ------------------------------------------------- round 2
 class EmptyOptionValues(BundleCase):
     """An option given with an empty value is refused, never read as absent."""
 

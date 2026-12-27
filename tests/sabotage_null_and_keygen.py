@@ -62,7 +62,7 @@ MUTATIONS = (
 
 def public_inputs():
     # Never discover or copy a PEM, key, env, or authentication file.
-    paths = list(REPO.glob("*.py")) + [REPO / "README.md"]
+    paths = list(REPO.glob("*.py")) + [REPO / "README.md", REPO / "docs" / "REFERENCE.md"]
     for directory, suffixes in (("telos_verify_lib", {".py"}), ("tests", {".py"}),
                                 ("docs", {".json"}), ("vectors", {".json", ".sha256"})):
         paths.extend(p for p in (REPO / directory).rglob("*")

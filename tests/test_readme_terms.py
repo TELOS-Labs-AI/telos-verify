@@ -1,9 +1,9 @@
-"""Pin the approved TES and Witness definitions in the README."""
+"""Pin the approved TES and Witness definitions in the reference page."""
 
 import unittest
 from pathlib import Path
 
-README = (Path(__file__).resolve().parents[1] / "README.md").read_bytes()
+README = (Path(__file__).resolve().parents[1] / "docs" / "REFERENCE.md").read_bytes()
 
 
 class ReadmeTerms(unittest.TestCase):
