@@ -2,7 +2,7 @@
 
 Verify supported TELOS receipt signatures offline using an independently trusted key.
 
-A receipt is a small JSON file that records an action by an AI agent. telos-verify shows whether the contents still match the fingerprint stored in the file and, for a signed receipt, whether a key you trust signed it. It makes no network calls.
+A receipt is a small JSON file that records an action by an AI agent. telos-verify shows whether the payload, the part that says what was done, still matches the fingerprint stored in the file and, for a signed receipt, whether a key you trust signed it. It makes no network calls.
 
 ## Try it
 
@@ -17,10 +17,10 @@ python3 telos_verify.py vectors/sample-receipt.json --quiet
 The result starts with:
 
 ```
-VERIFIED (UNSIGNED INTEGRITY ONLY — CONTENT NOT VALIDATED)
+VERIFIED (UNSIGNED INTEGRITY ONLY — CONTENT NOT VALIDATED): ...
 ```
 
-The contents match the fingerprint. This sample has no signature, so no signature was checked.
+The payload matches the fingerprint. This sample has no signature, so no signature was checked.
 
 Now open `vectors/sample-receipt.json`, change `0.92` to `0.99`, save it, and run the last command again without `--quiet`:
 
@@ -50,9 +50,9 @@ python3 telos_verify.py ../telos-try/signed/sample-receipt.json --key ../telos-t
 ok    sample-receipt.json  SIGNATURE CHECKED: Ed25519 signature verifies under caller-supplied key sha256:...
 ```
 
-Change `0.92` to `0.99` in the signed file and it fails. Check it with a different key and it fails. Check it with no key and it is `INCOMPLETE`.
+Check it with a different key and it fails. Check it with no key and it is `INCOMPLETE`. Then change `0.92` to `0.99` in the signed file, and it fails with the right key too.
 
-A receipt also shows the key that signed it. Do not trust that copy: anyone can make a key and put it there. Get the key from a source you trust and pass it with `--key`.
+A signed receipt may also show the key that signed it. Do not trust that copy: anyone can make a key and put it there. Get the key from a source you trust and pass it with `--key`.
 
 [More about signed receipts](docs/REFERENCE.md#signed-receipts)
 
@@ -60,11 +60,11 @@ A receipt also shows the key that signed it. Do not trust that copy: anyone can 
 
 | Exit code | Result | Meaning |
 |---|---|---|
-| 0 | `VERIFIED` | Every check that applied passed. The words after it say which kind: signed, or unsigned integrity only. |
+| 0 | `VERIFIED` | Every check that applied passed. The words after it say which kind: signed, unsigned integrity only, a mix of the two, or a test bundle under its own key. |
 | 1 | `FAILED` | At least one check failed. |
 | 2 | `INCOMPLETE` | A check could not be completed, for example because a key is missing. |
 
-A pass does not show that the action happened or that it was right. It does not show that a folder is complete: with the newest receipts removed, the rest still passes unless you give `--expected-head`. Anyone can make an unsigned receipt that passes. To accept only signed receipts, add `--require-signature` and a key with `--key`: an unsigned receipt then gives `INCOMPLETE`.
+A pass does not show that the action happened or that it was right. The agent's name, the kind of receipt, the engine and the time of issue (`agent_id`, `kind`, `engine`, `issued_at`) are outside the fingerprint and the signature, so a pass does not show that they are unchanged. It does not show that a folder is complete: with the newest receipts removed, the rest still passes unless you give `--expected-head`. Anyone can make an unsigned receipt that passes. To accept only signed receipts, add `--require-signature` and a key with `--key`: an unsigned receipt then gives `INCOMPLETE`.
 
 ## Commands
 

@@ -1008,7 +1008,7 @@ python3 -m pip install cryptography
 python3 -m unittest discover -s tests -v
 ```
 
-489 tests. Most drive the command-line tool in a subprocess and assert on exit
+493 tests. Most drive the command-line tool in a subprocess and assert on exit
 codes, because the exit code is what you would wire into CI; some call library
 functions directly. They include
 the signature negative controls above, the duplicate-key refusal on both the signed
